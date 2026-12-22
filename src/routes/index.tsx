@@ -108,7 +108,7 @@ function Home() {
             </div>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <form onSubmit={onSearch} className="flex h-10 flex-1 items-center gap-2 rounded-md border border-input bg-background px-3">
+              <form onSubmit={onSearch} className="flex h-10 shrink-0 items-center gap-2 rounded-md border border-input bg-background px-3 sm:flex-1">
                 <Search className="size-4 text-muted-foreground" />
                 <label htmlFor="home-search" className="sr-only">
                   Search restaurants or cuisines
