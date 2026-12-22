@@ -40,3 +40,6 @@ __pycache__/
 *.db
 *.sqlite*
 .pytest_cache/
+
+# Local test output
+evidence/

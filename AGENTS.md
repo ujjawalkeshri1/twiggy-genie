@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The backend is the Python FastAPI app in `backend/`, hosted separately; the frontend calls it through `src/lib/api.ts` using `VITE_API_BASE_URL`. Why: the user chose to keep the existing Python backend, MCP server and database rather than move to Lovable Cloud.
+- Do not enable Lovable Cloud, add server functions for commerce data, or add an MCP server in the frontend. Why: one source of truth; the MCP endpoint is `backend/app/mcp_server.py` at `/mcp`.
+- Business rules (diet, allergens, budget, confirmation ids, ownership) live only in `backend/app/services.py`; REST, MCP and the agent call it. Why: no alternate path may bypass a rule.
+- Pages load data in the browser with the TanStack Query hooks in `src/lib/queries.ts` (no route loaders). Why: the session token and backend address are browser state and the backend is on another origin.
+- Never render hardcoded restaurants, dishes, prices or ratings; show a loading, empty or error state instead. Why: user requirement.
+- Images under `public/images/food/` stay in the repository (not CDN asset pointers). Why: the project must run from a plain clone on the user's laptop.
+- `dataset/` is the official dataset and must not be edited; MCP tool names and required parameters must not change. Why: the assignment's automated tests depend on them.

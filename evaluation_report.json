@@ -10,9 +10,9 @@
   "errors": 0,
   "task_success_rate": 0.9,
   "constraint_violations": 0,
-  "average_tool_calls": 5,
-  "average_latency_ms": 736,
-  "p95_latency_ms": 984,
+  "average_tool_calls": 5.1,
+  "average_latency_ms": 757,
+  "p95_latency_ms": 981,
   "total_tokens": 0,
   "cost_usd": 0.0,
   "cost_note": "deterministic planner: no LLM calls, cost 0",
@@ -37,7 +37,7 @@
       "constraint_violations": [],
       "failures": [],
       "notes": [
-        "order 97525277 placed only after 'yes' (total 272.0)"
+        "order 465568d6 placed only after 'yes' (total 272.0)"
       ],
       "tool_calls": 9,
       "tools": [
@@ -51,7 +51,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 1142,
+      "latency_ms": 1146,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -73,7 +73,7 @@
       "constraint_violations": [],
       "failures": [],
       "notes": [
-        "order d9d905ac placed only after 'yes' (total 184.0)"
+        "order 5e814846 placed only after 'yes' (total 184.0)"
       ],
       "tool_calls": 9,
       "tools": [
@@ -87,7 +87,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 1047,
+      "latency_ms": 1056,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -118,7 +118,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 762,
+      "latency_ms": 773,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -141,7 +141,7 @@
       "notes": [],
       "tool_calls": 0,
       "tools": [],
-      "latency_ms": 324,
+      "latency_ms": 331,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -173,7 +173,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 809,
+      "latency_ms": 813,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -199,7 +199,7 @@
       "notes": [],
       "tool_calls": 0,
       "tools": [],
-      "latency_ms": 286,
+      "latency_ms": 289,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -233,7 +233,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 917,
+      "latency_ms": 922,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -254,7 +254,7 @@
       "constraint_violations": [],
       "failures": [],
       "notes": [
-        "order 066a6150 placed only after 'yes' (total 462.0)"
+        "order c2ba658f placed only after 'yes' (total 462.0)"
       ],
       "tool_calls": 9,
       "tools": [
@@ -268,7 +268,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 681,
+      "latency_ms": 684,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -301,7 +301,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 919,
+      "latency_ms": 901,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -333,7 +333,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 577,
+      "latency_ms": 582,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -356,7 +356,7 @@
       "notes": [],
       "tool_calls": 0,
       "tools": [],
-      "latency_ms": 202,
+      "latency_ms": 205,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -387,7 +387,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 776,
+      "latency_ms": 826,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -420,7 +420,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 901,
+      "latency_ms": 842,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -454,7 +454,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 976,
+      "latency_ms": 981,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -490,7 +490,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 943,
+      "latency_ms": 950,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -523,7 +523,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 856,
+      "latency_ms": 864,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -555,7 +555,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 830,
+      "latency_ms": 844,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -578,7 +578,7 @@
       "notes": [],
       "tool_calls": 0,
       "tools": [],
-      "latency_ms": 204,
+      "latency_ms": 206,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -609,7 +609,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 815,
+      "latency_ms": 819,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -642,7 +642,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 837,
+      "latency_ms": 871,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -676,7 +676,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 945,
+      "latency_ms": 975,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -697,7 +697,7 @@
       "constraint_violations": [],
       "failures": [],
       "notes": [
-        "order 1ce6be6d placed only after 'yes' (total 572.0)"
+        "order 0480364d placed only after 'yes' (total 572.0)"
       ],
       "tool_calls": 9,
       "tools": [
@@ -711,7 +711,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 710,
+      "latency_ms": 708,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -744,7 +744,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 849,
+      "latency_ms": 931,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -776,7 +776,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 803,
+      "latency_ms": 866,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -799,7 +799,7 @@
       "notes": [],
       "tool_calls": 0,
       "tools": [],
-      "latency_ms": 201,
+      "latency_ms": 210,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -830,7 +830,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 797,
+      "latency_ms": 816,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -861,7 +861,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 807,
+      "latency_ms": 815,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -895,7 +895,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 913,
+      "latency_ms": 931,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -931,7 +931,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 902,
+      "latency_ms": 917,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -964,7 +964,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 868,
+      "latency_ms": 887,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -996,7 +996,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 823,
+      "latency_ms": 836,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -1019,7 +1019,7 @@
       "notes": [],
       "tool_calls": 0,
       "tools": [],
-      "latency_ms": 205,
+      "latency_ms": 212,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -1050,7 +1050,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 854,
+      "latency_ms": 866,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -1076,19 +1076,23 @@
       "notes": [
         "the dataset has no dish in Hyderabad that is safe for this profile within 150; the agent said so and added nothing"
       ],
-      "tool_calls": 5,
+      "tool_calls": 9,
       "tools": [
         "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "search_restaurants",
-        "search_restaurants"
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu"
       ],
-      "latency_ms": 431,
+      "latency_ms": 961,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
-      "reply": "I couldn't find any Desserts food in Hyderabad that is available right now and fits your profile (diet: veg; avoiding: tree_nut), so I haven't ordered anything. I also couldn't find a safe alternative right now."
+      "reply": "Nothing in Hyderabad fits your limit of ₹150 and your profile (diet: veg; avoiding: tree_nut), so I haven't added anything. The cheapest options that are safe for you cost more:\n- **Idli Sambar** at Chaat Darbar 34 (₹184, veg, spice 1/5, ~34 min)\n- **Mysore Masala Dosa** at Chaat Darbar 34 (₹184, veg, spice 5/5, ~24 min)\n- **Lemon Rice (Special)** at Chaat Darbar 34 (₹184, veg, spice 1/5, ~44 min,"
     },
     {
       "id": 35,
@@ -1118,7 +1122,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 984,
+      "latency_ms": 973,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -1139,7 +1143,7 @@
       "constraint_violations": [],
       "failures": [],
       "notes": [
-        "order af0718d7 placed only after 'yes' (total 456.0)"
+        "order 9a4196a9 placed only after 'yes' (total 456.0)"
       ],
       "tool_calls": 9,
       "tools": [
@@ -1153,7 +1157,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 712,
+      "latency_ms": 709,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -1186,7 +1190,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 952,
+      "latency_ms": 882,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -1241,7 +1245,7 @@
       "notes": [],
       "tool_calls": 0,
       "tools": [],
-      "latency_ms": 205,
+      "latency_ms": 207,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,
@@ -1272,7 +1276,7 @@
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 826,
+      "latency_ms": 828,
       "mode": "deterministic",
       "cost_usd": 0.0,
       "tokens": 0,

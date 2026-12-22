@@ -313,6 +313,28 @@ class RuleBrain:
                 + f"\n\n{price_breakdown(cart)}.{budget} Say *preview my order* when you're ready."
             )
 
+        # 3b. preference memory: "my usual"
+        if re.search(r"\b(my usual|the usual|usual order|same as (last|before)|order again|reorder)\b", lower):
+            usual = self.profile.get("usual_order")
+            if not usual:
+                return self._clarify(
+                    "You don't have a usual yet - I'll remember it once you've placed an order. What would you like today?"
+                )
+            menu = await self.g.call("get_menu", {"restaurant_id": usual["restaurant_id"]})
+            dish = self.state["known_dishes"].get(usual["dish_id"])
+            if menu.get("error") or not dish:
+                self.flags["refused"] = True
+                return (
+                    f"Your usual is {usual['dish_name']} from {usual['restaurant_name']}, but it isn't available for "
+                    "your current profile right now. Shall I find something similar?"
+                )
+            if menu.get("is_open") is False:
+                self.flags["refused"] = True
+                return f"Your usual is {usual['dish_name']} from {usual['restaurant_name']}, but they're closed right now. Shall I find something similar?"
+            return f"Your usual from {usual['restaurant_name']}, coming up. " + await self._add_and_preview(
+                dish, {"dish_id": dish["id"], "quantity": p["quantity"] or 1}
+            )
+
         # 4. references to something already shown ("add two of the first one", "make it two")
         known = state["known_dishes"]
         target = None

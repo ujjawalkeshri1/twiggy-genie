@@ -1,0 +1,21 @@
+# Render blueprint for the Twiggy Genie backend (FastAPI + MCP at /mcp).
+# Dashboard: New > Blueprint > pick this repository. See docs/DEPLOYMENT.md.
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: docker
+    dockerfilePath: backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false        # paste a PostgreSQL URL (for example from Neon)
+      - key: JWT_SECRET
+        generateValue: true
+      - key: LLM_PROVIDER
+        value: none
+      - key: LLM_API_KEY
+        sync: false
+      - key: SIMULATOR_STEP_SECONDS
+        value: "30"

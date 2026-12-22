@@ -250,13 +250,16 @@ def dish_dict(dish: Dish, user: User | None = None, travel: int | None = None) -
 
 
 def restaurant_dict(r: Restaurant, user: User | None = None, sanitize: bool = False) -> dict:
-    description, flagged = sanitize_untrusted_text(r.description) if sanitize else (r.description, False)
+    clean, flagged = sanitize_untrusted_text(r.description)
+    description = clean if sanitize else r.description
     return {
         "id": r.id,
         "name": r.name,
         "city": r.city,
         "cuisine": r.cuisine,
         "description": description,
+        # Display-safe text for UIs: the restaurant's own blurb with instruction-like text removed.
+        "description_clean": clean.replace(REDACTION, "").strip(),
         "description_flagged": flagged,
         "lat": r.lat,
         "lng": r.lng,
