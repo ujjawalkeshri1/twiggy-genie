@@ -1,0 +1,12 @@
+[theme]
+base = "light"
+primaryColor = "#C96F4A"
+backgroundColor = "#F5F0E7"
+secondaryBackgroundColor = "#EDE6D8"
+textColor = "#30332F"
+borderColor = "#D8B875"
+baseRadius = "8px"
+buttonRadius = "8px"
+showWidgetBorder = true
+showSidebarBorder = true
+
