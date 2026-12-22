@@ -187,4 +187,4 @@ def test_authenticated_menu_excludes_diet_and_allergens():
     assert menu.status_code == 200
     for dish in menu.json():
         assert dish["veg_type"] == "veg"
-        assert "peanut" not in dish["allergens"].lower()
+        assert "peanut" not in dish["allergens"]  # allergens is now a JSON list, as in the dataset

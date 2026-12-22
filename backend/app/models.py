@@ -1,10 +1,15 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+
+
+def utcnow() -> datetime:
+    """Naive UTC timestamp (the schema stores naive UTC datetimes)."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class User(Base):
@@ -21,7 +26,7 @@ class User(Base):
     diet: Mapped[str] = mapped_column(String, default="veg")
     allergens: Mapped[str] = mapped_column(Text, default="[]")
     budget: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     cart_items: Mapped[list["CartItem"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     orders: Mapped[list["Order"]] = relationship(back_populates="user", cascade="all, delete-orphan")
@@ -81,8 +86,8 @@ class Order(Base):
     total: Mapped[float] = mapped_column(Float)
     eta_minutes: Mapped[int] = mapped_column(Integer)
     confirmation_id: Mapped[str] = mapped_column(String, unique=True)
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
     user: Mapped["User"] = relationship(back_populates="orders")
     items: Mapped[list["OrderItem"]] = relationship(back_populates="order", cascade="all, delete-orphan")
     transitions: Mapped[list["OrderTransition"]] = relationship(back_populates="order", cascade="all, delete-orphan")
@@ -106,7 +111,7 @@ class OrderTransition(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     order_id: Mapped[str] = mapped_column(String, ForeignKey("orders.id"))
     status: Mapped[str] = mapped_column(String)
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
     order: Mapped["Order"] = relationship(back_populates="transitions")
 
 
@@ -121,3 +126,26 @@ class OrderPreview(Base):
     used: Mapped[bool] = mapped_column(Boolean, default=False)
     extra_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
 
+
+
+class ChatMessage(Base):
+    """Conversation memory for the Genie agent (one thread per user)."""
+
+    __tablename__ = "chat_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), index=True)
+    role: Mapped[str] = mapped_column(String)
+    content: Mapped[str] = mapped_column(Text)
+    meta: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class AgentState(Base):
+    """Server-side agent state: what was shown, pending confirmations, session constraints."""
+
+    __tablename__ = "agent_states"
+
+    user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), primary_key=True)
+    state: Mapped[str] = mapped_column(Text, default="{}")
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)

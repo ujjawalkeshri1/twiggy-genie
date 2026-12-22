@@ -1,66 +1,67 @@
+import json
+
 from fastapi import APIRouter, Depends, Header
-from pydantic import BaseModel
-from app.mcp_executor import execute_mcp_tool
-from app.services import current_user
+from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
+
+from app import agent, agent_core
+from app.config import llm_config, settings
+from app.database import get_db
 from app.models import User
-from app.config import settings
+from app.schemas import ChatRequest
+from app.services import current_user
 
 router = APIRouter(prefix="/api", tags=["chat"])
 
 
-class ChatRequest(BaseModel):
-    message: str
+def _token(authorization: str) -> str:
+    return authorization.partition(" ")[2].strip()
 
 
 @router.post("/chat")
-async def chat(
-    payload: ChatRequest,
-    authorization: str = Header(...),
-    user: User = Depends(current_user),
-):
-    scheme, _, token = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not token:
-        return {"error": "Bearer authentication required", "tool_traces": []}
-
-    lower = payload.message.lower()
-    city = user.city
-    for candidate in ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"]:
-        if candidate.lower() in lower:
-            city = candidate
-            break
-
-    traces = []
-    search_args = {"city": city}
-    if "veg" in lower or user.diet in {"veg", "vegetarian"}:
-        search_args["dietary"] = "veg"
-    search = await execute_mcp_tool(settings.mcp_base_url, token, "search_restaurants", search_args)
-    traces.append({"name": "search_restaurants", "arguments": search_args, "result": search})
-    restaurants = search.get("restaurants", [])
-    if not restaurants:
-        return {
-            "message": "I couldn't find an available restaurant for that request.",
-            "tool_traces": traces,
-        }
-
-    restaurant = restaurants[0]
-    menu_args = {"restaurant_id": restaurant["id"]}
-    if "spicy" in lower:
-        menu_args["spice_level"] = 5
-    menu = await execute_mcp_tool(settings.mcp_base_url, token, "get_menu", menu_args)
-    traces.append({"name": "get_menu", "arguments": menu_args, "result": menu})
-    dishes = menu.get("dishes", [])[:5]
-    if not dishes:
-        return {
-            "message": f"I found {restaurant['name']} but no dishes matched.",
-            "tool_traces": traces,
-        }
+async def chat(payload: ChatRequest, authorization: str = Header(...), user: User = Depends(current_user)):
+    """One Genie turn, returned as a single JSON document (used by the eval script and simple clients)."""
+    traces, final = [], None
+    async for event in agent.run_turn(user.id, _token(authorization), payload.message):
+        if event["type"] == "tool_result":
+            traces.append({"name": event["name"], "arguments": event["arguments"], "result": event["result"],
+                           "ok": event["ok"], "ms": event["ms"]})
+        elif event["type"] in {"done", "error"}:
+            final = event
+    if not final or final["type"] == "error":
+        return {"message": (final or {}).get("message", "Genie is unavailable."), "error": True, "tool_traces": traces}
     return {
-        "message": "\n".join(
-            [f"I found {restaurant['name']} in {restaurant['city']}."]
-            + [
-                f"- {dish['name']} ({dish['id']}), ₹{dish['price']}, {dish['veg_type']}"
-                for dish in dishes
-            ]
-        ),
-        "tool_traces": traces,
+        "message": final["message"], "mode": final["mode"], "flags": final["flags"],
+        "suggestions": final["suggestions"], "usage": final["usage"], "latency_ms": final["latency_ms"],
+        "note": final.get("note"), "tool_traces": traces,
     }
+
+
+@router.post("/chat/stream")
+async def chat_stream(payload: ChatRequest, authorization: str = Header(...), user: User = Depends(current_user)):
+    """One Genie turn as Server-Sent Events: status, tool_call, tool_result, token, cart_changed, done."""
+
+    async def events():
+        async for event in agent.run_turn(user.id, _token(authorization), payload.message):
+            yield f"event: {event['type']}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        events(), media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
+    )
+
+
+@router.get("/chat/history")
+def chat_history(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    cfg = llm_config(settings)
+    return {
+        "mode": "llm" if cfg else "deterministic",
+        "model": cfg["model"] if cfg else None,
+        "messages": agent_core.history(db, user.id),
+    }
+
+
+@router.delete("/chat/history")
+def clear_history(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    agent_core.reset_conversation(db, user.id)
+    return {"cleared": True}
