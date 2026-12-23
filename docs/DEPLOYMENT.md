@@ -26,8 +26,10 @@ hosting provider's backend-only environment/secret settings. Never place a provi
 | `PORT` | Host supplied | Uvicorn binds to this port. |
 | `CORS_ORIGINS` | Optional | Additional exact browser origins, comma-separated. |
 | `CORS_ORIGIN_REGEX` | Only for a custom domain | Regex of allowed frontend origins. Default allows Lovable domains. |
-| `LLM_PROVIDER` | Yes for this release | Set `none` for the verified deterministic planner. |
-| `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | Not used in deterministic mode | Reserved for an authorized and verified managed-gateway integration. Never place keys in browser code. |
+| `LLM_PROVIDER` | Yes | Use `none` for deterministic-only hosting or `gemini` for the verified Gemini integration. |
+| `LLM_API_KEY` | Gemini only | Server-only Gemini API key. Never place in `VITE_*`, browser code or Git. |
+| `LLM_MODEL` | Gemini only | Verified local value: `gemini-2.5-flash`. |
+| `LLM_BASE_URL` | Gemini only | Optional override; default preset is `https://generativelanguage.googleapis.com/v1beta/openai`. |
 | `LLM_INPUT_COST_PER_MILLION`, `LLM_OUTPUT_COST_PER_MILLION` | Optional | Provider's current USD/M-token prices for evaluation cost estimates. Defaults are zero. |
 | `LLM_TIMEOUT_SECONDS` | Optional | Provider timeout; default 45 seconds. |
 | `LLM_MAX_STEPS`, `LLM_MAX_OUTPUT_TOKENS` | Optional | Maximum model/tool iterations (8) and output tokens per request (1024). |

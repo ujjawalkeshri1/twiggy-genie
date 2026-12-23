@@ -1,4 +1,5 @@
 import copy
+import json
 
 import httpx
 import pytest
@@ -125,3 +126,77 @@ async def test_lost_order_response_is_reconciled_without_replay():
     assert result["order_id"] == gateway.flags["order_id"] == "order-1"
     assert not gateway.uncertain_mutation
     assert (await gateway.call("place_order", {"confirmation_id": "preview"}))["blocked_by_guardrail"]
+
+
+@pytest.mark.asyncio
+async def test_gemini_thought_signature_is_replayed(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content))
+        if len(calls) == 1:
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{
+                        "message": {
+                            "tool_calls": [{
+                                "index": 0,
+                                "id": "call-1",
+                                "type": "function",
+                                "extra_content": {"google": {"thought_signature": "sig-1"}},
+                                "function": {
+                                    "name": "search_restaurants",
+                                    "arguments": "{\"city\":\"Bengaluru\"}",
+                                },
+                            }],
+                        },
+                    }],
+                },
+            )
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "Found real menu options."}}]},
+        )
+
+    _client_factory(monkeypatch, handler)
+    class Client:
+        async def call(self, name, args):
+            assert name == "search_restaurants"
+            assert args == {"city": "Bengaluru"}
+            return {"restaurants": [], "count": 0, "city": "Bengaluru"}
+
+    gateway = ToolGateway(
+        Client(),
+        copy.deepcopy(DEFAULT_STATE),
+        "hello",
+        _emit,
+    )
+    text, _ = await agent_llm.run_llm(
+        {
+            "api_key": "test-key",
+            "base_url": "https://example.test",
+            "model": "gemini-2.5-flash",
+            "provider": "gemini",
+        },
+        gateway,
+        [{
+            "name": "search_restaurants",
+            "description": "Search restaurants",
+            "input_schema": {
+                "type": "object",
+                "properties": {"city": {"type": "string"}},
+                "required": [],
+            },
+        }],
+        {"city": "Bengaluru", "diet": "veg", "allergens": ["peanut"], "budget": 300},
+        copy.deepcopy(DEFAULT_STATE),
+        [],
+        "hello",
+        _emit,
+        None,
+    )
+    assert text == "Found real menu options."
+    assert len(calls) == 2
+    assistant_tool_calls = calls[1]["messages"][2]["tool_calls"]
+    assert assistant_tool_calls[0]["extra_content"]["google"]["thought_signature"] == "sig-1"

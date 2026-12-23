@@ -24,9 +24,10 @@ The official dataset (120 restaurants, 3,000 dishes, 40 intents) is in `dataset/
 | MCP endpoint | `https://twiggy-genie-backend-bdm4.onrender.com/mcp` (bearer token) |
 | Repository | <https://github.com/ujjawalkeshri1/twiggy-genie> |
 
-The hosted Genie runs on the deterministic planner (`/health` shows `agent_mode`); no LLM
-provider is configured there. Verified results and open items are in
-[docs/PRODUCTION_VERIFICATION.md](docs/PRODUCTION_VERIFICATION.md). The backend is on a free
+The hosted backend currently remains in deterministic mode until Gemini environment variables
+are configured and the latest commit is redeployed. Verified local Gemini integration and
+open production items are in [docs/PRODUCTION_VERIFICATION.md](docs/PRODUCTION_VERIFICATION.md).
+The backend is on a free
 Render instance, so the first request after idle time can take up to a minute.
 
 ![Home](docs/screenshots/01-home.jpg)
@@ -144,19 +145,19 @@ Genie always works through the MCP tools, behind a guard layer written in code
 
 - `LLM_PROVIDER=none` (default): a deterministic, rule-based planner. No key needed. It is not a
   language model and understands a limited range of phrasing.
-- The code also contains an LLM tool-calling loop with streaming. If the provider fails before a mutation, or returns a food
+- The `gemini` provider uses `gemini-2.5-flash` through an OpenAI-compatible chat-completions
+  endpoint. FastAPI executes MCP tools and applies code-level guardrails. Gemini requests preserve
+  provider thought signatures across tool-call follow-ups, and provider requests use non-streaming
+  chat-completions while the application still streams its SSE response to the frontend.
+- The code also contains an LLM tool-calling loop. If the provider fails before a mutation, or returns a food
   recommendation without menu evidence, Genie falls back to the planner and says so. It does
   not replay an attempted mutation; an unknown outcome requires checking cart and orders.
 
-Never put an AI key in browser code or a `VITE_` variable. Historical Groq calls reached the MCP tools,
-but rate limits and unsupported food claims were observed; end-to-end LLM reliability is not
-yet verified. The guard now falls back on missing menu evidence, but is not a general
-hallucination detector.
-
-The existing provider presets call providers directly. Project instructions require model calls
-through Lovable's managed gateway. A Lovable-hosted inference route is a proposed, unimplemented
-option, not an available integration. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Keep
-`LLM_PROVIDER=none` until an authorized gateway integration has been implemented and verified.
+Never put an AI key in browser code or a `VITE_` variable. The approved independent-backend path uses an externally configured provider; model calls stay
+in FastAPI rather than browser code. Locally verified Gemini inference executed real MCP
+`search_restaurants` and `get_menu` calls. Production remains deterministic until the owner
+configures the server-side Gemini variables and redeploys. Provider failures fall back safely.
+The guard is not a general hallucination detector.
 
 `POST /api/eval/token` remains open for the assignment contract and is capped at 60 requests per
 client address per rolling minute (HTTP 429 with `Retry-After` when over the limit).
@@ -170,10 +171,11 @@ The evaluation and browser journeys used a separate temporary SQLite database; t
 | Suite | Command | Result |
 | --- | --- | --- |
 | Dataset validation | `python scripts/validate_dataset.py` | 120 restaurants, 3,000 dishes, 40 intents, 0 broken references |
-| Backend + MCP + agent + security regressions | `cd backend && python -m pytest -q` | **73 passed**, 1 dependency deprecation warning |
+| Backend + MCP + agent + security regressions | `cd backend && python -m pytest -q` | **87 passed**, 1 dependency deprecation warning |
+| Gemini provider reliability | `cd backend && python -m pytest -q tests/test_llm_reliability.py` | **7 passed** |
 | MCP smoke test (official SDK client) | `python scripts/test_mcp_client.py [url]` | 13/13 checks passed against isolated local backend |
 | 40 official intents | `python scripts/run_evaluation.py` | 36 passed, 0 failed, 4 not exercised; deterministic mode |
-| Frontend unit tests | `npm run test` | 4 passed |
+| Frontend unit tests | `npm run test` | 6 passed |
 | TypeScript | `npx tsc --noEmit` | passed |
 | ESLint | `npm run lint` | 0 errors, 9 existing Fast Refresh warnings |
 | Production frontend build | `npm run build` | passed; TanStack Start SSR output uses the `cloudflare-module` preset |

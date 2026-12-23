@@ -92,3 +92,18 @@ controls have focused stub and regression coverage, not yet comprehensive real-p
 - The stale Uvicorn process was replaced. The local frontend targets `http://localhost:8000`.
 - Live health reports Gemini `gemini-2.5-flash` as configured. Executed chat requests received
   provider HTTP 400 and used the deterministic planner, so Gemini inference is not reported as verified.
+
+## 23 December 2026 — Gemini real-provider integration verification
+
+- The Gemini 400 was reproduced in the tool-result follow-up. Gemini required
+  `extra_content.google.thought_signature` from the first tool call to be replayed in the
+  subsequent assistant tool-call message.
+- `backend/app/agent_llm.py` now preserves and replays the thought signature and uses
+  non-streaming Gemini chat-completions requests for reliable tool loops. The frontend still
+  receives the existing SSE events.
+- Real local Gemini `gemini-2.5-flash` inference was verified through `/api/chat` and
+  `/api/chat/stream`. Genuine MCP traces included `search_restaurants` and `get_menu`, with
+  four genuine suggestions and no deterministic fallback.
+- Random, surprise, another-option and add-second conversations passed. Tomato and
+  onion/garlic exclusions remain evidence-safe and do not invoke the LLM for unsupported
+  ingredient claims.
