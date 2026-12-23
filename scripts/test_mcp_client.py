@@ -5,6 +5,7 @@ Usage:  python scripts/test_mcp_client.py                      (http://127.0.0.1
 """
 import asyncio
 import sys
+import time
 
 import httpx
 from mcp import ClientSession
@@ -29,8 +30,18 @@ async def main() -> None:
         check("POST /mcp without a token is rejected", unauth.status_code == 401)
         response = await http.post(f"{BASE}/api/eval/token",
                                    json={"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500})
-        check("POST /api/eval/token returns {token}", response.status_code == 200 and "token" in response.json())
-        token = response.json()["token"]
+        if response.status_code == 404:
+            # EVAL_TOKEN_ENABLED=false on this server: use a throwaway signed-up account instead.
+            print("NOTE  POST /api/eval/token is disabled here (404); signing up a temporary account")
+            email = f"mcp-test-{int(time.time())}@example.com"
+            response = await http.post(f"{BASE}/api/auth/signup", json={
+                "email": email, "password": "Tasty1234",
+                "profile": {"name": "MCP Test", "city": "Bengaluru", "diet": "veg", "allergens": ["peanut"], "budget": 500}})
+            check("POST /api/auth/signup returns a token", response.status_code in {200, 201}, email)
+            token = response.json()["access_token"]
+        else:
+            check("POST /api/eval/token returns {token}", response.status_code == 200 and "token" in response.json())
+            token = response.json()["token"]
 
     async with streamablehttp_client(f"{BASE}/mcp", headers={"Authorization": f"Bearer {token}"}) as (read, write, _):
         async with ClientSession(read, write) as session:

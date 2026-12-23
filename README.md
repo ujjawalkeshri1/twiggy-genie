@@ -14,6 +14,21 @@ one set of business rules:
 
 The official dataset (120 restaurants, 3,000 dishes, 40 intents) is in `dataset/`, unmodified.
 
+## Live deployment
+
+| | |
+| --- | --- |
+| Web app | <https://twiggy-genie-food-finder.lovable.app> |
+| Backend API | <https://twiggy-genie-backend-bdm4.onrender.com> |
+| Swagger / OpenAPI | <https://twiggy-genie-backend-bdm4.onrender.com/docs> |
+| MCP endpoint | `https://twiggy-genie-backend-bdm4.onrender.com/mcp` (bearer token) |
+| Repository | <https://github.com/ujjawalkeshri1/twiggy-genie> |
+
+The hosted Genie runs on the deterministic planner (`/health` shows `agent_mode`); no LLM
+provider is configured there. Verified results and open items are in
+[docs/PRODUCTION_VERIFICATION.md](docs/PRODUCTION_VERIFICATION.md). The backend is on a free
+Render instance, so the first request after idle time can take up to a minute.
+
 ![Home](docs/screenshots/01-home.jpg)
 
 ## Repository layout
@@ -32,7 +47,7 @@ legacy/streamlit/   the original Streamlit UI, kept for reference
 Prerequisites: Python 3.12 or newer, and either [Bun](https://bun.sh) or Node.js 20+.
 
 ```powershell
-git clone https://github.com/<your-username>/twiggy-genie.git
+git clone https://github.com/ujjawalkeshri1/twiggy-genie.git
 cd twiggy-genie
 copy .env.example .env
 ```

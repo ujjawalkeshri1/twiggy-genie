@@ -47,10 +47,12 @@ CITY_ALIASES = {"bangalore": "Bengaluru", "bombay": "Mumbai", "new delhi": "Delh
 
 # --------------------------------------------------------------------------- auth
 
-def current_user(authorization: str = Header(...), db: Session = Depends(get_db)) -> User:
-    scheme, _, token = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not token:
-        raise HTTPException(status_code=401, detail="Bearer authentication required")
+def current_user(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> User:
+    # A missing header is an authentication failure (401), not a validation error (422).
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise HTTPException(status_code=401, detail="Bearer authentication required",
+                            headers={"WWW-Authenticate": "Bearer"})
     try:
         user_id = decode_access_token(token)
     except ValueError as exc:

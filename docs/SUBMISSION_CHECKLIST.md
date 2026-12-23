@@ -5,9 +5,11 @@ Deadline: 27 December 2026. The application and MCP service must remain availabl
 
 ## Deliverables
 
-- [ ] GitHub repository: https://github.com/ujjawalkeshri1/twiggy-genie (local changes not pushed).
-- [ ] Live frontend URL: not deployed.
-- [ ] Backend API and MCP URLs: not deployed; MCP endpoint will be `<backend>/mcp`.
+- [x] GitHub repository: https://github.com/ujjawalkeshri1/twiggy-genie
+- [x] Live frontend URL: https://twiggy-genie-food-finder.lovable.app (verified 23 December, see
+  [production verification](PRODUCTION_VERIFICATION.md)).
+- [x] Backend API: https://twiggy-genie-backend-bdm4.onrender.com, Swagger at `/docs`, MCP at `/mcp`
+  (all eight tools verified with the official MCP SDK client).
 - [x] [Architecture](../ARCHITECTURE.md) and [requirements traceability](REQUIREMENTS_MATRIX.md).
 - [x] [Test evidence and commands](TESTING.md), [security audit](SECURITY_AUDIT.md), and
   [release report](FINAL_REPORT.md).
@@ -22,9 +24,11 @@ Deadline: 27 December 2026. The application and MCP service must remain availabl
   real-LLM, deterministic, mixed/fallback and unclassified results.
 - [ ] Resolve managed Lovable AI gateway configuration and re-test representative real-LLM
   flows. The existing direct Groq trials hit rate limits and unsupported food claims.
-- [ ] Test persistent PostgreSQL, restarts and the hosted frontend/API/MCP connection.
-- [ ] Decide with the evaluator how to use the evaluation-token endpoint securely: the Render
-  production blueprint disables it, whereas assignment evaluation requires it.
+- [x] Hosted frontend/API/MCP connection and data persistence across logins verified.
+- [ ] Confirm in the Render dashboard that `DATABASE_URL` is PostgreSQL; verify a restart and a
+  cold start (not exercised).
+- [ ] Evaluation-token endpoint: `POST /api/eval/token` currently returns 404 on the hosted
+  backend (`EVAL_TOKEN_ENABLED=false`). Set it to `true` on Render if the evaluator needs it.
 - [ ] Obtain explicit approval before committing, pushing, provisioning or deploying.
 
 ## Demo video script

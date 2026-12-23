@@ -2,6 +2,7 @@
 
 Base URL: the backend (for example `http://localhost:8000`). Interactive docs: `/docs`.
 Protected endpoints need `Authorization: Bearer <token>`. Errors are `{"detail": "..."}`.
+A missing, malformed, expired or unknown token returns 401 with `WWW-Authenticate: Bearer`.
 
 ## Health and metadata
 | Method | Path | Auth | Notes |

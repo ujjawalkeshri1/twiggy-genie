@@ -61,8 +61,12 @@ def test_signup_login_and_validation(live):
 def test_protected_routes_reject_missing_and_bad_tokens(live):
     with live.client() as c:
         for method, path in [("get", "/api/profile"), ("get", "/api/cart"), ("get", "/api/orders"),
-                             ("post", "/api/orders/preview"), ("post", "/api/chat")]:
-            assert getattr(c, method)(path).status_code in {401, 422}
+                             ("post", "/api/orders/preview"), ("post", "/api/chat"),
+                             ("post", "/api/chat/stream"), ("get", "/api/chat/history")]:
+            missing = getattr(c, method)(path)
+            assert missing.status_code == 401, f"{path} without a token must be 401, not a validation error"
+            assert missing.headers.get("www-authenticate") == "Bearer"
+            assert getattr(c, method)(path, headers={"Authorization": "Bearer"}).status_code == 401
             assert getattr(c, method)(path, headers={"Authorization": "Bearer not.a.token"}).status_code == 401
         assert c.post("/mcp", json={}).status_code == 401
         assert c.post("/mcp", json={}, headers={"Authorization": "Bearer nope"}).status_code == 401

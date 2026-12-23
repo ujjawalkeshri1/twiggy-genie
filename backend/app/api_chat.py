@@ -14,12 +14,13 @@ from app.services import current_user
 router = APIRouter(prefix="/api", tags=["chat"])
 
 
-def _token(authorization: str) -> str:
-    return authorization.partition(" ")[2].strip()
+def _token(authorization: str | None) -> str:
+    # current_user has already rejected a missing or malformed header with 401.
+    return (authorization or "").partition(" ")[2].strip()
 
 
 @router.post("/chat")
-async def chat(payload: ChatRequest, authorization: str = Header(...), user: User = Depends(current_user)):
+async def chat(payload: ChatRequest, authorization: str | None = Header(default=None), user: User = Depends(current_user)):
     """One Genie turn, returned as a single JSON document (used by the eval script and simple clients)."""
     traces, final = [], None
     async for event in agent.run_turn(user.id, _token(authorization), payload.message):
@@ -38,7 +39,7 @@ async def chat(payload: ChatRequest, authorization: str = Header(...), user: Use
 
 
 @router.post("/chat/stream")
-async def chat_stream(payload: ChatRequest, authorization: str = Header(...), user: User = Depends(current_user)):
+async def chat_stream(payload: ChatRequest, authorization: str | None = Header(default=None), user: User = Depends(current_user)):
     """One Genie turn as Server-Sent Events: status, tool_call, tool_result, token, cart_changed, done."""
 
     async def events():
