@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from app.agent_core import (
     NUMBER_WORDS, ToolGateway, extract_allergen_exclusions, extract_max_eta, extract_max_total,
-    is_affirmative, is_negative, wants_cancel,
+    extract_ingredient_exclusions, is_affirmative, is_negative, wants_cancel,
 )
 from app.config import settings
 from app.database import SessionLocal
@@ -37,6 +37,12 @@ BROWSE_WORDS = re.compile(
     r"brunch|meal|khana|something|anything|dishes?|menu|spicy|mild|cheap|quick|fast|light)\b", re.I,
 )
 MEAL_WORDS = re.compile(r"\b(lunch|dinner|breakfast|brunch|meal|snack)\b", re.I)
+RANDOM_RECOMMEND = re.compile(
+    r"\b(surprise me|random(?:ly)? recommend|random food recommendation|recommend(?: me)? anything|"
+    r"suggest(?: me)? anything|suggest something good|i(?:'m| am) hungry.{0,20}(choose|pick|recommend)|"
+    r"what should i eat today|choose for me|recommend anything|anything random)\b",
+    re.I,
+)
 
 
 def catalog() -> dict[str, Any]:
@@ -138,7 +144,11 @@ def parse(text: str, profile: dict) -> dict[str, Any]:
         "city": city or profile.get("city"), "city_explicit": bool(city), "restaurant": restaurant,
         "named_restaurant": named_restaurant, "quantity": quantity, "make_it": make_it, "diet": diet,
         "spice_min": spice_min, "spice_max": spice_max, "max_total": extract_max_total(text),
-        "max_eta": extract_max_eta(text), "exclude": extract_allergen_exclusions(text), "ordinal": ordinal,
+        "max_eta": extract_max_eta(text), "exclude": extract_allergen_exclusions(text),
+        "ingredient_exclusions": extract_ingredient_exclusions(text), "ordinal": ordinal,
+        "random_recommend": bool(RANDOM_RECOMMEND.search(lower)),
+        "another_option": bool(re.search(r"\b(show|give|find|suggest|choose)\s+(me\s+)?another\b"
+                                         r"|\banother (option|dish|choice|suggestion)\b", lower)),
         "dish_id": dish_id.group(0).upper() if dish_id else None,
         "order_id": order_id.group(0) if order_id else None,
         "order_intent": bool(ORDER_VERBS.search(lower)),
@@ -231,6 +241,10 @@ class RuleBrain:
             cons["max_eta"] = p["max_eta"]
         if p["exclude"]:
             cons["exclude_allergens"] = sorted(set(cons.get("exclude_allergens") or []) | set(p["exclude"]))
+        if p.get("ingredient_exclusions"):
+            cons["exclude_ingredients"] = sorted(
+                set(cons.get("exclude_ingredients") or []) | set(p["ingredient_exclusions"])
+            )
 
     # -- intents ------------------------------------------------------------
     async def respond(self, text: str) -> str:
@@ -245,6 +259,16 @@ class RuleBrain:
                 "Hi, I'm Genie. Tell me what you feel like eating and I'll find it, add it to your cart and place "
                 "the order once you confirm. For example: *spicy vegetarian dinner under 300* or *chicken biryani "
                 "for two*. What are you in the mood for?"
+            )
+
+        if cons.get("exclude_ingredients"):
+            avoid = ", ".join(cons["exclude_ingredients"])
+            profile_avoid = ", ".join(sorted(set(self.profile.get("allergens") or [])))
+            safety = f" Your {profile_avoid} allergy restriction still applies." if profile_avoid else ""
+            return (
+                f"I can help with {avoid}, but the current menu data only lists allergens, not complete ingredients. "
+                f"I can't verify that a dish is free of {avoid}.{safety} "
+                "Please provide a verified ingredient source or choose a different requirement."
             )
 
         # 1. a pending confirmation / re-confirmation
@@ -387,7 +411,7 @@ class RuleBrain:
         has_criteria = bool(
             p["terms"] or p["cuisine"] or p["restaurant"] or p["named_restaurant"] or p["spice_min"] or p["spice_max"]
             or p["max_total"] or p["max_eta"] or p["meal"] or p["diet"] or p["exclude"] or p["top_rated"]
-            or p["cheapest"] or p["fastest"]
+            or p["cheapest"] or p["fastest"] or p["random_recommend"] or p["another_option"]
         )
         if p["make_it"] or (not has_criteria and not BROWSE_WORDS.search(lower)):
             return self._clarify(
@@ -433,8 +457,17 @@ class RuleBrain:
 
     async def _find(self, p: dict) -> str:
         cons = self.state["constraints"]
-        max_total = cons.get("max_total")
-        max_price = (max_total - settings.delivery_fee) if max_total else None
+        spoken_max_total = cons.get("max_total")
+        profile_budget = self.profile.get("budget")
+        effective_max_total = spoken_max_total
+        if profile_budget is not None:
+            effective_max_total = profile_budget if effective_max_total is None else min(effective_max_total, profile_budget)
+        profile_is_binding = profile_budget is not None and (
+            spoken_max_total is None or profile_budget < spoken_max_total
+        )
+        max_total = effective_max_total
+        max_price = (max(0.0, effective_max_total - settings.delivery_fee)
+                     if effective_max_total is not None else None)
         max_eta = cons.get("max_eta")
         if p["named_restaurant"]:
             self.flags["refused"] = True
@@ -506,6 +539,8 @@ class RuleBrain:
                     continue
                 if p["diet"] == "veg" and d["veg_type"] != "veg":
                     continue
+                if p["another_option"] and d["id"] in self.state["last_suggestions"]:
+                    continue
                 pool.append({**self.state["known_dishes"][d["id"]]})
         if not pool:
             return await self._alternatives(p, wanted, searched=True)
@@ -534,8 +569,9 @@ class RuleBrain:
             (False, 1, True, f"slower than {max_eta} minutes and medium-spicy" if max_eta and p["spice_min"] else None),
             (True, 0, True, "not as spicy as you asked" if (p["spice_min"] or p["spice_max"]) else None),
             (False, 0, True, f"slower than {max_eta} minutes and not as spicy as you asked" if max_eta else None),
-            (False, 0, False, f"over your limit of {money(max_total or 0)}"),
         ]
+        if spoken_max_total is not None and not profile_is_binding:
+            ladder.append((False, 0, False, f"over your limit of {money(spoken_max_total)}"))
         for eta, spice, price, label in ladder:
             dishes = [d for d in pool if keep(d, eta, spice, price)]
             if dishes:
@@ -543,12 +579,20 @@ class RuleBrain:
                     relaxed.append(label)
                 price_relaxed = not price and max_price is not None
                 break
+        if not dishes:
+            return await self._alternatives(p, wanted, searched=True)
         if p["cheapest"]:
             dishes.sort(key=lambda d: (d["price"], -d["rating"]))
         elif p["fastest"]:
             dishes.sort(key=lambda d: (d.get("eta_minutes") or 999, -d["rating"]))
         else:
             dishes.sort(key=lambda d: (-d["rating"], d["price"]))
+        if p["random_recommend"] or p["another_option"]:
+            cursor = int(self.state.get("recommendation_cursor") or 0)
+            if dishes:
+                cursor %= len(dishes)
+                dishes = dishes[cursor:] + dishes[:cursor]
+            self.state["recommendation_cursor"] = (cursor + 4) % max(len(dishes), 1)
         picks: list[dict] = []
         seen: set[str] = set()
         for d in dishes:  # variety: one of each dish name first
@@ -587,7 +631,16 @@ class RuleBrain:
         self.flags["refused"] = True
         what = " ".join(wanted) if wanted else (f"{p['cuisine']} food" if p["cuisine"] else "dishes like that")
         cons = self.state["constraints"]
-        max_price = (cons["max_total"] - settings.delivery_fee) if cons.get("max_total") else None
+        spoken_max_total = cons.get("max_total")
+        profile_budget = self.profile.get("budget")
+        effective_max_total = spoken_max_total
+        if profile_budget is not None:
+            effective_max_total = profile_budget if effective_max_total is None else min(effective_max_total, profile_budget)
+        profile_is_binding = profile_budget is not None and (
+            spoken_max_total is None or profile_budget < spoken_max_total
+        )
+        max_price = (max(0.0, effective_max_total - settings.delivery_fee)
+                     if effective_max_total is not None else None)
         options: list[dict] = []
         attempts = [{"city": p["city"], "available": True, "cuisine": p["cuisine"], "max_price": max_price,
                      "dietary": p["diet"]}]
@@ -603,7 +656,7 @@ class RuleBrain:
             if options:
                 break
         over_limit = False
-        if not options and max_price is not None:
+        if not options and max_price is not None and not profile_is_binding:
             for cuisine in dict.fromkeys([p["cuisine"], None]):
                 found = await self.g.call("search_restaurants", {"city": p["city"], "available": True,
                                                                "cuisine": cuisine, "dietary": p["diet"]})
@@ -634,9 +687,10 @@ class RuleBrain:
         if not picks:
             return reason + " I also couldn't find a safe alternative right now."
         if over_limit:
-            self.flags["relaxed"] = [f"over your limit of {money(cons['max_total'])}"]
+            limit_label = effective_max_total if effective_max_total is not None else spoken_max_total
+            self.flags["relaxed"] = [f"over your limit of {money(limit_label)}"]
             return (
-                f"Nothing in {p['city']} fits your limit of {money(cons['max_total'])}{fee_note()} and your profile "
+                f"Nothing in {p['city']} fits your limit of {money(limit_label)}{fee_note()} and your profile "
                 f"({self._profile_summary(p['diet'])}), so I haven't added anything. The cheapest options that are safe "
                 "for you cost more:\n" + "\n".join(dish_line(d) for d in picks)
                 + "\n\nWould you like to raise the limit for one of these?"

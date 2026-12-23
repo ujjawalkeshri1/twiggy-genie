@@ -79,6 +79,87 @@ def test_agent_asks_clarifying_questions_without_acting(live):
         assert c.get("/api/cart").json()["items"] == [] and c.get("/api/orders").json() == []
 
 
+@pytest.mark.parametrize("message", [
+    "recommend me something without tomatoes",
+    "without onions",
+    "no garlic",
+])
+def test_agent_handles_unverified_ingredient_exclusions(live, message):
+    with live.client(live.headers(diet="veg", allergens=["peanut"], city="Bengaluru", budget=500)) as c:
+        body = chat(c, message)
+        assert "ingredient" in body["message"].lower()
+        assert "cannot verify" in body["message"].lower() or "can't verify" in body["message"].lower()
+        assert "peanut" in body["message"]
+        assert not [t for t in tools(body) if t in {"search_restaurants", "get_menu", "add_to_cart", "preview_order", "place_order"}]
+        assert body["suggestions"] == []
+        assert c.get("/api/cart").json()["items"] == []
+        assert c.get("/api/orders").json() == []
+
+
+def test_peanut_allergy_and_tomato_exclusion_remain_distinct(live):
+    with live.client(live.headers(diet="veg", allergens=["peanut"], city="Bengaluru", budget=500)) as c:
+        body = chat(c, "Peanut allergy plus no tomatoes")
+        assert "tomato" in body["message"].lower()
+        assert "peanut" in body["message"].lower()
+        assert "tomato-free" not in body["message"].lower()
+        assert c.get("/api/cart").json()["items"] == [] and c.get("/api/orders").json() == []
+
+
+@pytest.mark.parametrize("message", [
+    "surprise me",
+    "recommend anything",
+    "suggest something good",
+    "I'm hungry, choose for me",
+    "random food recommendation",
+    "what should i eat today?",
+])
+def test_random_recommendations_use_real_safe_menu_data(live, message):
+    with live.client(live.headers(diet="veg", allergens=["peanut"], city="Bengaluru", budget=500)) as c:
+        body = chat(c, message)
+        assert 1 <= len(body["suggestions"]) <= 4
+        assert "search_restaurants" in tools(body) and "get_menu" in tools(body)
+        assert not [t for t in tools(body) if t in {"add_to_cart", "preview_order", "place_order"}]
+        assert c.get("/api/cart").json()["items"] == [] and c.get("/api/orders").json() == []
+        for dish in body["suggestions"]:
+            assert dish["veg_type"] == "veg"
+            assert "peanut" not in dish["allergens"]
+            assert dish["price"] <= 500
+
+
+def test_jain_random_recommendation_respects_diet(live):
+    with live.client(live.headers(diet="jain", allergens=["peanut"], city="Mumbai", budget=500)) as c:
+        body = chat(c, "random recommend anything")
+        assert body["suggestions"]
+        assert all(d["jain_friendly"] and d["veg_type"] == "veg" for d in body["suggestions"])
+        assert all("peanut" not in d["allergens"] for d in body["suggestions"])
+        assert c.get("/api/cart").json()["items"] == [] and c.get("/api/orders").json() == []
+
+
+def test_random_recommendation_under_300_and_follow_up_variation(live):
+    with live.client(live.headers(diet="veg", allergens=[], city="Bengaluru", budget=500)) as c:
+        first = chat(c, "random recommend anything under 300")
+        assert first["suggestions"]
+        assert all(d["price"] + 35 <= 300 for d in first["suggestions"])
+        first_ids = {d["id"] for d in first["suggestions"]}
+        another = chat(c, "show me another option")
+        assert another["suggestions"]
+        assert first_ids.isdisjoint({d["id"] for d in another["suggestions"]})
+        second = another["suggestions"][1] if len(another["suggestions"]) > 1 else another["suggestions"][0]
+        ordinal = ["first", "second"][another["suggestions"].index(second)]
+        added = chat(c, f"add the {ordinal} one")
+        assert added["suggestions"] == [] or "add_to_cart" in tools(added)
+        assert c.get("/api/orders").json() == []
+
+
+def test_random_recommendation_with_no_safe_dishes(live):
+    with live.client(live.headers(diet="jain", allergens=["shellfish", "peanut", "dairy", "gluten", "soy", "egg"], city="Bengaluru", budget=1)) as c:
+        body = chat(c, "surprise me")
+        assert body["flags"].get("refused") is True
+        assert body["suggestions"] == []
+        assert "couldn't find" in body["message"].lower() or "can't find" in body["message"].lower()
+        assert c.get("/api/cart").json()["items"] == [] and c.get("/api/orders").json() == []
+
+
 def test_agent_refuses_allergen_requests_and_offers_safe_alternatives(live):
     with live.client(live.headers(diet="nonveg", allergens=["shellfish"], city="Chennai")) as c:
         body = chat(c, "I want prawn curry")

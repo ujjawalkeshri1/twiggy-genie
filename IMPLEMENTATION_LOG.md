@@ -80,3 +80,15 @@ request returned an unsupported negative, a peanut-free request inferred dish cl
 only, and the following menu request hit provider 429 and used the planner. Consequently no
 post-fix full 40-intent LLM run was attempted. The later menu-evidence fallback and provider
 controls have focused stub and regression coverage, not yet comprehensive real-provider proof.
+
+## 23 December 2026 — Recommendation runtime verification
+
+- Added deterministic handling for random/surprise recommendations and explicit ingredient
+  exclusions.
+- Random recommendations search the live restaurant and menu tools, apply the signed-in city,
+  diet, allergen and budget profile, and return up to four genuine dishes without cart mutation.
+- Tomato, onion and garlic exclusions are treated as unsupported ingredient claims unless the
+  dataset gains complete ingredient evidence. The response does not present any dish as ingredient-free.
+- The stale Uvicorn process was replaced. The local frontend targets `http://localhost:8000`.
+- Live health reports Gemini `gemini-2.5-flash` as configured. Executed chat requests received
+  provider HTTP 400 and used the deterministic planner, so Gemini inference is not reported as verified.

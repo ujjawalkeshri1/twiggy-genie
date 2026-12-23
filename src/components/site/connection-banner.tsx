@@ -25,8 +25,8 @@ export function ConnectionBanner() {
         <div className="container-page flex items-center gap-3 py-2.5 text-sm">
           <Loader2 className="size-4 shrink-0 animate-spin" />
           <span>
-            <span className="font-medium">Waking up the Twiggy server.</span> It rests when idle,
-            so the first visit can take up to a minute.
+            <span className="font-medium">Waking up the Twiggy server.</span> It rests when idle, so
+            the first visit can take up to a minute.
           </span>
         </div>
       </div>

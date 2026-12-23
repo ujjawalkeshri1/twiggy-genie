@@ -22,6 +22,9 @@ Deadline: 27 December 2026. The application and MCP service must remain availabl
   An earlier deterministic run reported 36 passed and 4 unexercised. After representative
   real-LLM flows pass, use `EVAL_MODE_REPORTS=1` with a new report path to save separate
   real-LLM, deterministic, mixed/fallback and unclassified results.
+- [x] Recommendation runtime fixes were verified locally: 86 backend tests, 6 frontend tests,
+  13/13 MCP checks and a successful production build. Random and follow-up suggestions use
+  real dataset data; unsupported ingredient exclusions are not misrepresented as verified.
 - [ ] Resolve managed Lovable AI gateway configuration and re-test representative real-LLM
   flows. The existing direct Groq trials hit rate limits and unsupported food claims.
 - [x] Hosted frontend/API/MCP connection and data persistence across logins verified.

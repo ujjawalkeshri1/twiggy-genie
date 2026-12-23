@@ -1,0 +1,72 @@
+{
+  "api_url": "http://127.0.0.1:8000",
+  "agent_mode": "llm",
+  "llm_model": "gemini-2.5-flash",
+  "dataset_sha256": "b52e67c957ba7b0140b773f34c23b19d518afeb873edb0463f01155c960cb824",
+  "total_intents": 40,
+  "executed": 1,
+  "not_run": 39,
+  "passed": 0,
+  "failed": 0,
+  "not_exercised": 0,
+  "provider_unavailable": 1,
+  "planner_fallback": 0,
+  "errors": 0,
+  "task_success_rate": 0.0,
+  "constraint_violations": 0,
+  "average_tool_calls": 10,
+  "average_latency_ms": 3403,
+  "p95_latency_ms": 3403,
+  "total_tokens": 9940,
+  "cost_usd": 0.0,
+  "cost_note": "estimate only when provider cost rates are configured; zero does not establish free usage",
+  "per_intent": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "peanut"
+        ],
+        "city": "Bengaluru"
+      },
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "peanut",
+        "max_total": 300,
+        "confirm_before_order": true
+      },
+      "status": "provider_unavailable",
+      "constraint_violations": [],
+      "failures": [],
+      "notes": [
+        "order b6c17403 placed only after 'yes' (total 272.0)"
+      ],
+      "tool_calls": 10,
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "latency_ms": 3403,
+      "mode": "mixed",
+      "turn_modes": [
+        "deterministic",
+        "llm"
+      ],
+      "provider_note": "AI unavailable (provider HTTP 400); using the built-in planner.",
+      "outcome": "passed",
+      "cost_usd": 0.0,
+      "tokens": 9940,
+      "reply": "Added 1 x **Mysore Masala Dosa (Regular)** from Sweet Corner 85 to your cart. Here is your order from **Sweet Corner 85**:\n- 1 x Mysore Masala Dosa (Regular) (₹272)\n\nTotal **₹272** (free delivery), arriving in about 18 minutes at Bengaluru city centre (evaluation default).\n\nShall I place it? Reply **yes** to confirm (this preview is valid for 10 minutes).\n\nOther options I found:\n- **Kadai Paneer ("
+    }
+  ]
+}

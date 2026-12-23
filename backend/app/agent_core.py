@@ -95,6 +95,36 @@ def extract_allergen_exclusions(text: str) -> list[str]:
     return found
 
 
+def extract_ingredient_exclusions(text: str) -> list[str]:
+    """Return explicit ingredient exclusions that the dataset cannot verify as complete ingredients."""
+    found: list[str] = []
+    allergen_words = {
+        "dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "egg", "shellfish",
+        "milk", "wheat", "nuts", "prawn", "crab",
+    }
+    pattern = (
+        r"\b(?:no|without|avoid|skip|minus|excluding|exclude)\s+"
+        r"(?:any\s+)?([a-z][a-z_-]*(?:\s+(?:and|or)\s+[a-z][a-z_-]*)?)"
+        r"\b|([a-z][a-z_-]*)[- ]free\b"
+    )
+    for m in re.finditer(pattern, text or "", re.I):
+        phrase = m.group(1) or m.group(2) or ""
+        for raw in re.split(r"\s+(?:and|or)\s+|,\s*", phrase):
+            word = raw.strip().lower().replace("-", "_")
+            if not word:
+                continue
+            if word.endswith("oes") and word not in {"potatoes"}:
+                word = word[:-2]
+            elif word.endswith("s") and len(word) > 3:
+                word = word[:-1]
+            normalized = normalize_allergen(word)
+            if normalized in allergen_words:
+                continue
+            if word not in found:
+                found.append(word)
+    return found
+
+
 # --------------------------------------------------------------------------- state + history
 
 DEFAULT_STATE: dict[str, Any] = {
@@ -105,7 +135,7 @@ DEFAULT_STATE: dict[str, Any] = {
     "pending_high_value": None,  # {"total", "turn"}
     "last_order_id": None,
     "last_added": None,
-    "constraints": {},           # {"max_total", "max_eta", "exclude_allergens"}
+    "constraints": {},           # {"max_total", "max_eta", "exclude_allergens", "exclude_ingredients"}
 }
 
 

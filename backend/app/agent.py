@@ -67,7 +67,15 @@ async def run_turn(user_id: str, token: str, message: str) -> AsyncIterator[dict
                 gateway = ToolGateway(client, state, message, emit, reconcile_order)
                 text = ""
                 if cfg:
-                    RuleBrain(gateway, state, profile).remember_constraints(parse(message, profile))
+                    deterministic_brain = RuleBrain(gateway, state, profile)
+                    parsed = parse(message, profile)
+                    deterministic_brain.remember_constraints(parsed)
+                    if parsed.get("ingredient_exclusions"):
+                        cfg = None
+                        mode = "deterministic"
+                        note = "Ingredient exclusion could not be verified from the current dataset."
+                        await emit({"type": "status", "mode": mode, "note": note})
+                if cfg:
                     try:
                         tools = await client.list_tools()
                         async def emit_llm(event: dict[str, Any]) -> None:
