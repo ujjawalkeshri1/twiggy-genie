@@ -200,3 +200,61 @@ async def test_gemini_thought_signature_is_replayed(monkeypatch):
     assert len(calls) == 2
     assistant_tool_calls = calls[1]["messages"][2]["tool_calls"]
     assert assistant_tool_calls[0]["extra_content"]["google"]["thought_signature"] == "sig-1"
+
+
+@pytest.mark.asyncio
+async def test_gemini_non_stream_429_retries_then_falls_back(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content))
+        if len(calls) == 1:
+            return httpx.Response(429, headers={"Retry-After": "0"})
+        return httpx.Response(503)
+
+    _client_factory(monkeypatch, handler)
+    monkeypatch.setattr(agent_llm.settings, "llm_provider", "gemini")
+    with pytest.raises(agent_llm.LlmUnavailable, match="provider"):
+        await agent_llm.run_llm(
+            {
+                "api_key": "test-key",
+                "base_url": "https://example.test",
+                "model": "gemini-2.5-flash",
+                "provider": "gemini",
+            },
+            ToolGateway(None, copy.deepcopy(DEFAULT_STATE), "hello", _emit),
+            [],
+            {"city": "Bengaluru", "diet": "veg", "allergens": [], "budget": 300},
+            copy.deepcopy(DEFAULT_STATE),
+            [],
+            "hello",
+            _emit,
+            None,
+        )
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_gemini_malformed_non_stream_response_is_unavailable(monkeypatch):
+    def handler(_request):
+        return httpx.Response(200, content=b"not-json")
+
+    _client_factory(monkeypatch, handler)
+    monkeypatch.setattr(agent_llm.settings, "llm_provider", "gemini")
+    with pytest.raises(agent_llm.LlmUnavailable, match="malformed provider response"):
+        await agent_llm.run_llm(
+            {
+                "api_key": "test-key",
+                "base_url": "https://example.test",
+                "model": "gemini-2.5-flash",
+                "provider": "gemini",
+            },
+            ToolGateway(None, copy.deepcopy(DEFAULT_STATE), "hello", _emit),
+            [],
+            {"city": "Bengaluru", "diet": "veg", "allergens": [], "budget": 300},
+            copy.deepcopy(DEFAULT_STATE),
+            [],
+            "hello",
+            _emit,
+            None,
+        )

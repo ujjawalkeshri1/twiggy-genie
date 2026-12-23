@@ -36,16 +36,17 @@
 REST, MCP and the agent all call `app/services.py`. There is no second copy of any rule, so a
 vegetarian user cannot get a non-vegetarian dish through a different door.
 
-## Proposed managed inference path
+## Real Gemini inference path
 
-The currently verified mode is the deterministic planner. A possible future managed-AI path is
-FastAPI's agent -> authenticated Lovable-hosted TanStack Start server route -> Lovable AI
-Gateway -> model. The route would handle inference only; FastAPI would retain user authorization,
-MCP tool execution, confirmation and all commerce rules. The managed gateway key must remain
-server-side. This route does not exist and has not been tested or approved for deployment.
-Lovable's [server-code documentation](https://docs.lovable.dev/features/edge-functions) describes
-TanStack Start server routes, but project-specific gateway access and streaming/tool-call
-compatibility still need verification. No Lovable Cloud database is required by this design.
+The verified local and hosted-compatible path is FastAPI's agent -> externally configured Gemini
+OpenAI-compatible chat-completions endpoint -> MCP tool calls. Lovable-hosted frontend code does
+not hold or call a model key. FastAPI retains authentication, MCP execution, confirmation and all
+commerce rules. Gemini tool-call follow-ups preserve provider thought signatures, and provider
+requests use non-streaming chat-completions for compatibility. The browser receives the existing
+application SSE stream.
+
+The Lovable AI Gateway is not used for the independent FastAPI backend. The provider key belongs
+only in the backend environment.
 
 ## Components
 
@@ -57,7 +58,7 @@ compatibility still need verification. No Lovable Cloud database is required by 
 | `backend/app/mcp_server.py` | The eight MCP tools with Pydantic input and output schemas |
 | `backend/app/mcp_executor.py` | MCP client the agent uses (same protocol as any external client) |
 | `backend/app/agent_core.py` | Conversation state, `ToolGateway` guardrails |
-| `backend/app/agent_llm.py` | OpenAI-compatible streaming tool-calling loop |
+| `backend/app/agent_llm.py` | OpenAI-compatible tool-calling loop; Gemini-compatible thought signatures |
 | `backend/app/agent_rules.py` | Deterministic planner (fallback / no-key mode) |
 | `backend/app/simulator.py` | Order lifecycle PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED |
 | `src/lib/api.ts` | Fetch wrapper: base URL, bearer token, timeout, error mapping, zod response validation |
@@ -140,5 +141,5 @@ database would need one.
 - No live push (SSE/WebSocket) of order status into the chat; pages poll.
 - One cart per user, one restaurant per cart.
 - No real geocoding or payments. Tracking is simulated.
-- Groq tool selection was exercised, but reliable real-LLM workflows and the required managed
-  gateway routing remain unverified.
+- Complete Gemini, Groq or Lovable gateway quota/routing behavior outside the verified free-tier
+  account and local run remains subject to provider availability and account limits.

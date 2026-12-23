@@ -150,3 +150,14 @@ verified. Do not publish evaluator tokens or API keys.
   production unless an appropriately protected evaluation setup is required.
 - The SQLAlchemy schema has no migrations. Any future model-column change needs a controlled
   migration before being applied to a live PostgreSQL database.
+
+## Free-tier PostgreSQL migration risk
+
+A Render Free Postgres instance expires 30 days after creation. It must not be assumed to remain
+available through 31 January 2027. Before the evaluator deadline, verify the dashboard database
+plan and creation date. Do not migrate or delete data without owner approval.
+
+If it expires or is approaching expiry, the owner may create a free or paid replacement in the
+same region, set the replacement `DATABASE_URL` on the backend, deploy once, and verify account,
+cart and order persistence. Preserve an export/snapshot and keep the existing database running
+until the replacement is verified. No migration or paid resource is authorized by this document.

@@ -24,9 +24,9 @@ The official dataset (120 restaurants, 3,000 dishes, 40 intents) is in `dataset/
 | MCP endpoint | `https://twiggy-genie-backend-bdm4.onrender.com/mcp` (bearer token) |
 | Repository | <https://github.com/ujjawalkeshri1/twiggy-genie> |
 
-The hosted backend currently remains in deterministic mode until Gemini environment variables
-are configured and the latest commit is redeployed. Verified local Gemini integration and
-open production items are in [docs/PRODUCTION_VERIFICATION.md](docs/PRODUCTION_VERIFICATION.md).
+The hosted backend currently reports Gemini `gemini-2.5-flash` after environment configuration.
+Production verification and open quota/reliability items are in
+[docs/PRODUCTION_VERIFICATION.md](docs/PRODUCTION_VERIFICATION.md).
 The backend is on a free
 Render instance, so the first request after idle time can take up to a minute.
 
@@ -154,10 +154,13 @@ Genie always works through the MCP tools, behind a guard layer written in code
   not replay an attempted mutation; an unknown outcome requires checking cart and orders.
 
 Never put an AI key in browser code or a `VITE_` variable. The approved independent-backend path uses an externally configured provider; model calls stay
-in FastAPI rather than browser code. Locally verified Gemini inference executed real MCP
-`search_restaurants` and `get_menu` calls. Production remains deterministic until the owner
-configures the server-side Gemini variables and redeploys. Provider failures fall back safely.
+in FastAPI rather than browser code. Local and hosted Gemini inference executed real MCP
+`search_restaurants` and `get_menu` calls. Provider failures fall back safely.
 The guard is not a general hallucination detector.
+
+Structured and safety-critical intents use the deterministic compatibility planner; genuinely
+open-ended random/surprise requests may use Gemini. Gemini 429, 503, timeout and malformed
+responses are bounded and never replay a mutation or order.
 
 `POST /api/eval/token` remains open for the assignment contract and is capped at 60 requests per
 client address per rolling minute (HTTP 429 with `Retry-After` when over the limit).
@@ -260,6 +263,8 @@ More detail: [docs/REQUIREMENTS_MATRIX.md](docs/REQUIREMENTS_MATRIX.md) and [doc
 - The original backend, MCP server and Streamlit UI were written with GitHub Copilot's help
   (preserved unchanged in the first commit and under `docs/legacy/`).
 - The audit, backend hardening, agent, evaluation, React frontend, tests and documentation in
-  this version were produced with Lovable's AI agent, directed and reviewed by the author.
+  this version were produced with GitHub Copilot, Lovable's AI agent and ChatGPT-assisted
+  analysis, directed and reviewed by the author. Gemini is the application runtime provider
+  used for the Genie agent when configured.
 - Photography under `public/images/food/` is AI-generated and illustrative only; the dataset
   has no images. Names, prices, ratings and availability always come from the backend.

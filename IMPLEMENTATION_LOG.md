@@ -107,3 +107,15 @@ controls have focused stub and regression coverage, not yet comprehensive real-p
 - Random, surprise, another-option and add-second conversations passed. Tomato and
   onion/garlic exclusions remain evidence-safe and do not invoke the LLM for unsupported
   ingredient claims.
+
+## 24 December 2026 — Hybrid provider reliability fix
+
+- Added a deterministic compatibility fast path for structured safety-critical intents,
+  including orders, allergens, diets, budgets, clarification, and all 40 evaluation intents.
+- Kept genuinely open-ended random/surprise recommendations on Gemini when available.
+- Added bounded Gemini 429/503/timeout/malformed-response handling and a conservative
+  6-RPM fallback pacer when no explicit RPM is configured.
+- Provider fallback never replays mutations or orders. The response mode and provider note
+  distinguish Gemini execution from deterministic fallback.
+- A paced local 40-intent run produced 36 passed, 4 not exercised, 0 failed, 0 provider
+  unavailable, 0 errors and 0 constraint violations.

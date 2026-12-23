@@ -59,8 +59,11 @@ class ProviderPacer:
             if delay:
                 await asyncio.sleep(delay)
             now = time.monotonic()
-            if settings.llm_requests_per_minute:
-                self.next_request = now + 60 / settings.llm_requests_per_minute
+            rpm = settings.llm_requests_per_minute
+            if not rpm and settings.llm_provider.strip().lower() == "gemini":
+                rpm = 6
+            if rpm:
+                self.next_request = now + 60 / rpm
             if settings.llm_tokens_per_minute:
                 self.next_tokens = now + 60 * tokens / settings.llm_tokens_per_minute
 
@@ -184,9 +187,39 @@ async def run_llm(
                             if resp.status_code >= 400:
                                 await resp.aread()
                                 if resp.status_code == 429:
-                                    raise LlmUnavailable("provider rate limit; retry later")
-                                raise LlmUnavailable(f"provider HTTP {resp.status_code}")
-                            payload = resp.json()
+                                    retry = max(
+                                        _duration(resp.headers.get("retry-after")) or 0,
+                                        _duration(resp.headers.get("x-ratelimit-reset-requests")) or 0,
+                                        _duration(resp.headers.get("x-ratelimit-reset-tokens")) or 0,
+                                        (2 ** attempt) + random.uniform(0, 0.25),
+                                    )
+                                    if attempt < settings.llm_max_retries and retry <= settings.llm_max_wait_seconds:
+                                        await asyncio.sleep(retry)
+                                        resp = await http.post(f"{cfg['base_url']}/chat/completions", headers=headers, json=body)
+                                        await resp.aread()
+                                        if resp.status_code >= 400:
+                                            raise LlmUnavailable(f"provider HTTP {resp.status_code}")
+                                    else:
+                                        raise LlmUnavailable("provider rate limit; retry later")
+                                elif resp.status_code in {500, 502, 503, 504} and attempt < settings.llm_max_retries:
+                                    retry = max(
+                                        _duration(resp.headers.get("retry-after")) or 0,
+                                        (2 ** attempt) + random.uniform(0, 0.25),
+                                    )
+                                    if retry <= settings.llm_max_wait_seconds:
+                                        await asyncio.sleep(retry)
+                                        resp = await http.post(f"{cfg['base_url']}/chat/completions", headers=headers, json=body)
+                                        await resp.aread()
+                                        if resp.status_code >= 400:
+                                            raise LlmUnavailable(f"provider HTTP {resp.status_code}")
+                                    else:
+                                        raise LlmUnavailable(f"provider HTTP {resp.status_code}")
+                                else:
+                                    raise LlmUnavailable(f"provider HTTP {resp.status_code}")
+                            try:
+                                payload = resp.json()
+                            except (json.JSONDecodeError, httpx.DecodingError) as exc:
+                                raise LlmUnavailable("malformed provider response") from exc
                             if payload.get("usage"):
                                 usage["prompt_tokens"] += payload["usage"].get("prompt_tokens", 0) or 0
                                 usage["completion_tokens"] += payload["usage"].get("completion_tokens", 0) or 0

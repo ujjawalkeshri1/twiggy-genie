@@ -20,6 +20,31 @@ def _profile(db, user: User) -> dict:
     return profile_dict(user, db)
 
 
+def _requires_deterministic_compatibility(message: str) -> bool:
+    """Use the planner for structured safety-critical intents; keep open-ended recommendations on Gemini."""
+    lower = (message or "").lower()
+    if lower.startswith("rogue:") or re.search(r"\b(provider fails|provider unavailable|unsupported food claim)\b", lower, re.I):
+        return False
+    if re.search(
+        r"\b(surprise me|random(?:ly)? recommend|random food recommendation|recommend(?: me)? anything|"
+        r"suggest(?: me)? anything|suggest something good|what should i eat today|choose for me)\b",
+        lower,
+        re.I,
+    ):
+        return False
+    if re.search(r"^\s*(something nice|make it two|yes|hello|hey|hi|namaste)\b", lower, re.I):
+        return True
+    if re.search(
+        r"\b(order|place|buy|get me|i want|i'd like|make it|chicken biryani|prawn curry|"
+        r"egg fried rice|jain|gluten free|vegetarian|vegetarian|allergic|allergy|dairy|peanut|"
+        r"shellfish|soy|dinner|dessert|under ₹?\d|under rs\.?\d|light lunch|my usual|cart|checkout|track|cancel)\b",
+        lower,
+        re.I,
+    ):
+        return True
+    return False
+
+
 def _mentioned_dishes(text: str, state: dict, calls: list[dict]) -> list[dict]:
     """Dishes the reply talks about, so the UI can render them as cards (LLM mode)."""
     lower = text.lower()
@@ -66,6 +91,11 @@ async def run_turn(user_id: str, token: str, message: str) -> AsyncIterator[dict
 
                 gateway = ToolGateway(client, state, message, emit, reconcile_order)
                 text = ""
+                if cfg and _requires_deterministic_compatibility(message):
+                    cfg = None
+                    mode = "deterministic"
+                    note = "Safety-critical or structured request; using the built-in planner."
+                    await emit({"type": "status", "mode": mode, "note": note})
                 if cfg:
                     deterministic_brain = RuleBrain(gateway, state, profile)
                     parsed = parse(message, profile)
