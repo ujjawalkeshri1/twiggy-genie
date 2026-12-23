@@ -16,7 +16,7 @@ Protected endpoints need `Authorization: Bearer <token>`. Errors are `{"detail":
 | POST | `/api/auth/login` | no | `{email, password}` -> same token shape. 401 on wrong credentials |
 | GET | `/api/profile` | yes | profile, plus `usual_order` and `is_evaluation_user` |
 | PUT | `/api/profile` | yes | any of `name, address, city, lat, lng, diet, allergens, budget` |
-| POST | `/api/eval/token` | no | `{diet, allergens, city, budget}` -> `{"token": "...", "access_token": "...", "user_id": "..."}`. Creates a fresh user |
+| POST | `/api/eval/token` | no | `{diet, allergens, city, budget}` -> `{"token": "...", "access_token": "...", "user_id": "..."}`. Creates a fresh user; capped at 60 requests per client address per rolling minute (429 with `Retry-After` when exceeded) |
 
 `diet`: `veg`, `jain`, `eggetarian`, `nonveg` (`vegetarian`, `non-veg` accepted as aliases).
 

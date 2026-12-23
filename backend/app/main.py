@@ -51,12 +51,13 @@ class McpBearerMiddleware:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if not settings.sqlalchemy_url.startswith("sqlite") and (
+        settings.uses_default_secret or len(settings.jwt_secret.encode("utf-8")) < 32
+    ):
+        raise RuntimeError("Set JWT_SECRET to a random value of at least 32 bytes before running against PostgreSQL.")
     Base.metadata.create_all(engine)
     seed_database(find_dataset_dir())
     if settings.uses_default_secret:
-        if not settings.sqlalchemy_url.startswith("sqlite"):
-            # A shared database means a real deployment: tokens signed with a public default are forgeable.
-            raise RuntimeError("Set JWT_SECRET to a long random value before running against PostgreSQL.")
         log.warning("JWT_SECRET is the development default. Set a strong JWT_SECRET in production.")
     simulator_task = asyncio.create_task(simulator.run_forever())
     async with mcp_http_app.router.lifespan_context(mcp_http_app):

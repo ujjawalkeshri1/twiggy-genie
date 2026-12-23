@@ -12,6 +12,7 @@ It is where "ask versus act" is decided in code:
 * cancel_order only runs when the user's message actually asks to cancel.
 """
 import json
+import logging
 import re
 import time
 from typing import Any, Awaitable, Callable
@@ -63,7 +64,7 @@ def wants_cancel(text: str) -> bool:
 def extract_max_total(text: str) -> float | None:
     m = re.search(
         r"(?:under|below|less than|within|max(?:imum)?(?: of)?|upto|up to|at most|not more than|budget(?: of| is)?)"
-        r"\s*(?:rs\.?|inr|₹)?\s*(\d{2,6})(?!\s*(?:min|minutes|mins))",
+        r"\s*(?:rs\.?|inr|₹)?\s*(\d{1,6})(?!\d)(?!\s*(?:min|minutes|mins))",
         text or "", re.I,
     )
     return float(m.group(1)) if m else None
@@ -188,7 +189,7 @@ def summarize(name: str, result: dict[str, Any]) -> str:
 
 
 class ToolGateway:
-    def __init__(self, client, state: dict[str, Any], user_message: str, emit: Emit):
+    def __init__(self, client, state: dict[str, Any], user_message: str, emit: Emit, reconcile_order=None):
         self.client = client
         self.state = state
         self.user_message = user_message
@@ -196,6 +197,8 @@ class ToolGateway:
         self.calls: list[dict[str, Any]] = []
         self.cart: dict[str, Any] | None = None
         self.flags: dict[str, Any] = {}
+        self.reconcile_order = reconcile_order
+        self.uncertain_mutation = False
         self._affirmative = is_affirmative(user_message)
 
     # -- guardrails ---------------------------------------------------------
@@ -206,6 +209,8 @@ class ToolGateway:
         state = self.state
         if name not in TOOL_NAMES:
             return f"Unknown tool '{name}'"
+        if self.uncertain_mutation and name in {"add_to_cart", "preview_order", "place_order", "cancel_order"}:
+            return "Guardrail: an earlier action has an unknown outcome; check the cart and orders before retrying."
         if name == "add_to_cart":
             dish = state["known_dishes"].get(str(args.get("dish_id")))
             if not dish:
@@ -214,7 +219,9 @@ class ToolGateway:
             if clash:
                 return f"Guardrail: the user asked to avoid {', '.join(sorted(clash))} and {dish['name']} contains it."
             limit = state["constraints"].get("max_total")
-            quantity = int(args.get("quantity") or 1)
+            quantity = args.get("quantity", 1)
+            if isinstance(quantity, bool) or not isinstance(quantity, int) or not 0 <= quantity <= 99:
+                return "Guardrail: quantity must be an integer between 0 and 99."
             if limit and quantity > 0:
                 if self.cart is None:
                     self.cart = await self.client.call("view_cart", {})
@@ -312,8 +319,20 @@ class ToolGateway:
         else:
             try:
                 result = await self.client.call(name, args)
-            except Exception as exc:  # transport failure: report, never fabricate a result
-                result = {"error": f"Tool call failed: {exc}"}
+            except Exception:  # the operation may have committed before its response was lost
+                logging.getLogger("twiggy.agent").exception("MCP tool call failed: %s", name)
+                if name in {"add_to_cart", "preview_order", "place_order", "cancel_order"}:
+                    self.uncertain_mutation = True
+                result = None
+                if name == "place_order" and self.reconcile_order:
+                    try:
+                        result = self.reconcile_order(args.get("confirmation_id"))
+                    except Exception:
+                        logging.getLogger("twiggy.agent").exception("Order reconciliation failed")
+                if result:
+                    self.uncertain_mutation = False
+                else:
+                    result = {"error": "Tool outcome is unknown. Check your cart and orders before retrying."}
             self._postprocess(name, args, result)
         elapsed = round((time.perf_counter() - started) * 1000)
         record = {

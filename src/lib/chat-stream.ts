@@ -115,7 +115,9 @@ export async function streamChat(
       }
       case "error":
         throw new ApiError(
-          String(record["message"] ?? "Genie hit a problem. Nothing was ordered."),
+          String(
+            record["message"] ?? "Genie hit a problem. Check your cart and orders before retrying.",
+          ),
           "http",
           500,
         );
@@ -137,7 +139,7 @@ export async function streamChat(
   }
   if (!finished)
     throw new ApiError(
-      "The connection to Genie dropped before it finished. Nothing was ordered.",
+      "The connection to Genie dropped. Check your cart and orders before retrying.",
       "network",
     );
 }

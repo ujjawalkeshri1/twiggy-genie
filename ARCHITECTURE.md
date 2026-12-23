@@ -36,6 +36,17 @@
 REST, MCP and the agent all call `app/services.py`. There is no second copy of any rule, so a
 vegetarian user cannot get a non-vegetarian dish through a different door.
 
+## Proposed managed inference path
+
+The currently verified mode is the deterministic planner. A possible future managed-AI path is
+FastAPI's agent -> authenticated Lovable-hosted TanStack Start server route -> Lovable AI
+Gateway -> model. The route would handle inference only; FastAPI would retain user authorization,
+MCP tool execution, confirmation and all commerce rules. The managed gateway key must remain
+server-side. This route does not exist and has not been tested or approved for deployment.
+Lovable's [server-code documentation](https://docs.lovable.dev/features/edge-functions) describes
+TanStack Start server routes, but project-specific gateway access and streaming/tool-call
+compatibility still need verification. No Lovable Cloud database is required by this design.
+
 ## Components
 
 | File | Responsibility |
@@ -110,7 +121,8 @@ restore it (budgets then include it; the tests run in that mode).
 **Budget.** The profile budget is a hard limit at `add_to_cart`, `preview_order` and `place_order`.
 Trade-off: stricter than asking, but it can never be exceeded through any path.
 
-**Frontend on a different origin from the API.** The React app is static and talks to FastAPI with
+**Frontend on a different origin from the API.** The TanStack Start frontend uses SSR (the
+production build targets Nitro's Cloudflare module runtime) and the browser talks to FastAPI with
 a bearer token in the `Authorization` header (no cookies, so no CSRF surface; CORS is an allow-list
 plus a regex for Lovable domains). The token is kept in `localStorage`; the trade-off is exposure
 to XSS, mitigated by rendering model output as text (no HTML injection) and a 12 hour expiry.
@@ -128,4 +140,5 @@ database would need one.
 - No live push (SSE/WebSocket) of order status into the chat; pages poll.
 - One cart per user, one restaurant per cart.
 - No real geocoding or payments. Tracking is simulated.
-- LLM mode is unverified against a real provider.
+- Groq tool selection was exercised, but reliable real-LLM workflows and the required managed
+  gateway routing remain unverified.

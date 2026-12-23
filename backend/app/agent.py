@@ -6,12 +6,13 @@ from typing import Any, AsyncIterator
 
 from app import agent_core
 from app.agent_core import ToolGateway
-from app.agent_llm import LlmUnavailable, run_llm
-from app.agent_rules import RuleBrain
+from app.agent_llm import LlmUnavailable, needs_menu_evidence, run_llm
+from app.agent_rules import RuleBrain, parse
 from app.config import llm_config, settings
 from app.database import SessionLocal
 from app.mcp_executor import mcp_session
 from app.models import User
+from app import services
 
 
 def _profile(db, user: User) -> dict:
@@ -56,12 +57,27 @@ async def run_turn(user_id: str, token: str, message: str) -> AsyncIterator[dict
             suggestions: list[dict] = []
             note = None
             async with mcp_session(settings.resolved_mcp_base_url, token) as client:
-                gateway = ToolGateway(client, state, message, emit)
+                def reconcile_order(confirmation_id: str) -> dict | None:
+                    with SessionLocal() as fresh_db:
+                        fresh_user = fresh_db.get(User, user_id)
+                        if fresh_user is None:
+                            raise LookupError("User no longer exists")
+                        return services.order_for_confirmation(fresh_db, fresh_user, confirmation_id)
+
+                gateway = ToolGateway(client, state, message, emit, reconcile_order)
                 text = ""
                 if cfg:
+                    RuleBrain(gateway, state, profile).remember_constraints(parse(message, profile))
                     try:
                         tools = await client.list_tools()
-                        text, usage = await run_llm(cfg, gateway, tools, profile, state, past, message, emit)
+                        async def emit_llm(event: dict[str, Any]) -> None:
+                            if event["type"] not in {"token", "token_reset"}:
+                                await emit(event)
+
+                        text, usage = await run_llm(cfg, gateway, tools, profile, state, past, message, emit_llm, usage)
+                        if needs_menu_evidence(message, gateway):
+                            raise LlmUnavailable("response lacked menu evidence")
+                        await emit({"type": "token", "text": text})
                         flags = dict(gateway.flags)
                         if not gateway.calls and text.rstrip().endswith("?"):
                             flags["needs_clarification"] = True
@@ -69,14 +85,39 @@ async def run_turn(user_id: str, token: str, message: str) -> AsyncIterator[dict
                         if suggestions:
                             state["last_suggestions"] = [d["id"] for d in suggestions]
                     except LlmUnavailable as exc:
-                        if gateway.calls:
-                            text = "The AI service stopped responding midway. Nothing was ordered. Please try again."
-                            await emit({"type": "token_reset"})
-                            await emit({"type": "token", "text": text})
-                        else:
-                            mode, note = "deterministic", f"LLM unavailable, used the built-in planner ({exc})"[:300]
+                        usage["incomplete"] = True
+                        usage["cost_usd"] = round(
+                            usage["prompt_tokens"] / 1e6 * settings.llm_input_cost_per_million
+                            + usage["completion_tokens"] / 1e6 * settings.llm_output_cost_per_million, 6,
+                        )
+                        await emit({"type": "token_reset"})
+                        mutating_calls = [
+                            call for call in gateway.calls
+                            if call["name"] in {"add_to_cart", "preview_order", "place_order", "cancel_order"}
+                            and not call.get("blocked_by_guardrail")
+                        ]
+                        if not mutating_calls:
+                            mode = "deterministic"
+                            note = ("AI response lacked menu evidence; using the built-in planner."
+                                    if str(exc) == "response lacked menu evidence" else
+                                    f"AI unavailable ({exc}); using the built-in planner.")
                             await emit({"type": "status", "mode": mode, "note": note})
                             cfg = None
+                            text = ""
+                        else:
+                            flags = dict(gateway.flags)
+                            note = f"AI unavailable ({exc}); actions were not replayed."
+                            if flags.get("order_id"):
+                                text = (
+                                    f"Your order `{flags['order_id']}` was recorded. "
+                                    "Open your orders to check its current status."
+                                )
+                            else:
+                                text = (
+                                    "The AI service stopped after an action was attempted. "
+                                    "Check your cart and orders before retrying; the action was not replayed."
+                                )
+                            await emit({"type": "token", "text": text})
                 if not cfg and not text:
                     brain = RuleBrain(gateway, state, profile)
                     text = await brain.respond(message)
@@ -85,6 +126,10 @@ async def run_turn(user_id: str, token: str, message: str) -> AsyncIterator[dict
                     for piece in re.findall(r"\S+\s*", text):  # stream the reply progressively
                         await emit({"type": "token", "text": piece})
                         await asyncio.sleep(0.008)
+                if gateway.uncertain_mutation:
+                    text = "An action's outcome is unknown. Check your cart and orders before retrying; it was not replayed."
+                    await emit({"type": "token_reset"})
+                    await emit({"type": "token", "text": text})
                 calls = gateway.calls
             flags.pop("preview", None)
             meta = {
@@ -95,7 +140,7 @@ async def run_turn(user_id: str, token: str, message: str) -> AsyncIterator[dict
             agent_core.add_message(db, user_id, "assistant", text, meta)
             await emit({"type": "done", "message": text, **meta})
         except Exception as exc:  # never leak internals; never pretend something happened
-            await emit({"type": "error", "message": "Genie hit a problem and did not complete that request. Nothing was ordered.",
+            await emit({"type": "error", "message": "Genie could not finish. Check your cart and orders before retrying.",
                         "detail": type(exc).__name__})
             import logging
             logging.getLogger("twiggy.agent").exception("agent turn failed")

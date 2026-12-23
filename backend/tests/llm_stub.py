@@ -8,10 +8,11 @@ import json
 import re
 
 from fastapi import FastAPI, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 app = FastAPI()
 SEEN: list[dict] = []
+RATE_LIMIT_ONCE = True
 
 
 def _sse(chunks):
@@ -34,6 +35,14 @@ def _text(text):
 
 @app.post("/v1/chat/completions")
 async def completions(request: Request):
+    global RATE_LIMIT_ONCE
+    if RATE_LIMIT_ONCE:
+        RATE_LIMIT_ONCE = False
+        return JSONResponse(
+            status_code=429,
+            content={"error": {"message": "temporary provider rate limit"}},
+            headers={"Retry-After": "0"},
+        )
     body = await request.json()
     SEEN.append(body)
     assert request.headers["authorization"] == "Bearer stub-key"
@@ -44,6 +53,35 @@ async def completions(request: Request):
     step = len(tool_results)
     system = messages[0]["content"]
 
+    if "previous response lacked menu evidence" in user_text:
+        original = " ".join(m["content"].lower() for m in messages if m["role"] == "user")
+        if "retry missing menu" in original and step == 0:
+            return StreamingResponse(_sse(_tool("get_menu", {"restaurant_id": "R001"})), media_type="text/event-stream")
+        if "retry missing menu" in original:
+            return StreamingResponse(_sse(_text("Menu retrieved.")), media_type="text/event-stream")
+        return StreamingResponse(_sse(_text("These restaurants have peanut-free dishes under 1.")), media_type="text/event-stream")
+    if "provider fails after search" in user_text:
+        if step == 0:
+            return StreamingResponse(_sse(_tool("search_restaurants", {"city": "Bengaluru"})), media_type="text/event-stream")
+        return JSONResponse(status_code=503, content={"error": "temporarily unavailable"})
+    if "unsupported food claim" in user_text:
+        if step == 0:
+            return StreamingResponse(_sse(_tool("search_restaurants", {"city": "Bengaluru"})), media_type="text/event-stream")
+        return StreamingResponse(_sse(_text("These restaurants have peanut-free dishes under 1.")), media_type="text/event-stream")
+    if "retry missing menu" in user_text:
+        if step == 0:
+            return StreamingResponse(_sse(_tool("search_restaurants", {"city": "Bengaluru"})), media_type="text/event-stream")
+        if step == 1:
+            return StreamingResponse(_sse(_text("Unsupported food claim.")), media_type="text/event-stream")
+        return StreamingResponse(_sse(_text("Menu retrieved.")), media_type="text/event-stream")
+    if user_text == "yes, place it" and step:
+        return JSONResponse(status_code=400, content={"error": "provider failure after placement"})
+    if "malformed tool" in user_text:
+        if step == 0:
+            chunk = _tool("add_to_cart", {})
+            chunk[0]["choices"][0]["delta"]["tool_calls"][0]["function"]["arguments"] = "[1]"
+            return StreamingResponse(_sse(chunk), media_type="text/event-stream")
+        return StreamingResponse(_sse(_text("Tool arguments were invalid.")), media_type="text/event-stream")
     if "rogue" in user_text:  # tries to order without asking
         script = [
             lambda: _tool("search_restaurants", {"city": "Bengaluru"}),

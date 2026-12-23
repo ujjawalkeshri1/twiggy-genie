@@ -31,6 +31,8 @@ use the editor.
 
 ## Project rules
 
+- Model calls for the Genie agent are made only by the FastAPI backend in `backend/`, using an externally configured provider (`LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` in the backend environment) with the deterministic planner as fallback. The "AI gateway" line in the Lovable-managed block applies only to Lovable-hosted code using `LOVABLE_API_KEY`, which this project does not have. Why: the user approved an independent backend with their own Gemini key; no gateway proxy, and no provider key in the frontend or the repository.
+
 - The backend is the Python FastAPI app in `backend/`, hosted separately; the frontend calls it through `src/lib/api.ts` using `VITE_API_BASE_URL`. Why: the user chose to keep the existing Python backend, MCP server and database rather than move to Lovable Cloud.
 - Do not enable Lovable Cloud, add server functions for commerce data, or add an MCP server in the frontend. Why: one source of truth; the MCP endpoint is `backend/app/mcp_server.py` at `/mcp`.
 - Business rules (diet, allergens, budget, confirmation ids, ownership) live only in `backend/app/services.py`; REST, MCP and the agent call it. Why: no alternate path may bypass a rule.

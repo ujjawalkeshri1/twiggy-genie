@@ -33,6 +33,8 @@ dist-ssr
 
 # Python backend
 .env
+.env.*
+!.env.example
 .venv/
 venv/
 __pycache__/
@@ -43,3 +45,5 @@ __pycache__/
 
 # Local test output
 evidence/
+/evaluation_report.*.json
+/evaluation_report*.json.tmp

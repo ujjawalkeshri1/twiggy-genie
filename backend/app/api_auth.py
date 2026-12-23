@@ -1,9 +1,16 @@
 import json
+import math
+import threading
+import time
+from collections import deque
+from collections.abc import Callable
+from typing import Deque
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models import User
 from app.schemas import (
@@ -25,6 +32,54 @@ from app.services import (
 )
 
 router = APIRouter(prefix="/api", tags=["auth"])
+
+EVAL_TOKEN_REQUESTS_PER_MINUTE = 60
+EVAL_TOKEN_WINDOW_SECONDS = 60.0
+
+
+class EvaluationTokenLimiter:
+    """Bound evaluation identity creation per client without changing the assignment API."""
+
+    def __init__(
+        self,
+        limit: int = EVAL_TOKEN_REQUESTS_PER_MINUTE,
+        window_seconds: float = EVAL_TOKEN_WINDOW_SECONDS,
+        max_clients: int = 4096,
+        clock: Callable[[], float] = time.monotonic,
+    ):
+        self.limit = limit
+        self.window_seconds = window_seconds
+        self.max_clients = max_clients
+        self.clock = clock
+        self._requests: dict[str, Deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def retry_after(self, client: str) -> int | None:
+        now = self.clock()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            stale = []
+            for key, requests in self._requests.items():
+                while requests and requests[0] <= cutoff:
+                    requests.popleft()
+                if not requests:
+                    stale.append(key)
+            for key in stale:
+                del self._requests[key]
+
+            requests = self._requests.get(client)
+            if requests is None:
+                if len(self._requests) >= self.max_clients:
+                    oldest = min(self._requests, key=lambda key: self._requests[key][0])
+                    del self._requests[oldest]
+                requests = self._requests[client] = deque()
+            if len(requests) >= self.limit:
+                return max(1, math.ceil(self.window_seconds - (now - requests[0])))
+            requests.append(now)
+            return None
+
+
+_eval_token_limiter = EvaluationTokenLimiter()
 
 
 def apply_city_coordinates(city: str | None, lat: float | None, lng: float | None):
@@ -124,8 +179,18 @@ def update_profile(payload: ProfileUpdate, user: User = Depends(current_user), d
 
 
 @router.post("/eval/token", response_model=EvalTokenResponse)
-def eval_token(payload: EvalTokenRequest, db: Session = Depends(get_db)):
+def eval_token(payload: EvalTokenRequest, request: Request, db: Session = Depends(get_db)):
     """Create a fresh user with the given profile; the token doubles as the MCP bearer token."""
+    if not settings.eval_token_enabled:
+        raise HTTPException(status_code=404, detail="Not found")
+    client = request.client.host if request.client else "unknown"
+    retry_after = _eval_token_limiter.retry_after(client)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Evaluation token request limit reached. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
     city = normalize_city(payload.city) or "Bengaluru"
     lat, lng = CITY_COORDINATES.get(city, CITY_COORDINATES["Bengaluru"])
     user = User(

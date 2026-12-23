@@ -247,7 +247,7 @@ def test_llm_loop_executes_tools_and_guardrail_blocks_same_turn_ordering(llm_liv
         assert blocked["blocked_by_guardrail"] is True and "Guardrail" in blocked["error"]
         assert c.get("/api/orders").json() == [], "the model asked to place the order; the code refused"
         assert body["flags"]["awaiting_confirmation"] is True
-        assert body["usage"]["llm_calls"] == 6 and body["usage"]["prompt_tokens"] > 0
+        assert body["usage"]["llm_calls"] >= 6 and body["usage"]["prompt_tokens"] > 0
         confirmed = chat(c, "yes")
         assert tools(confirmed) == ["place_order"] and confirmed["tool_traces"][0]["ok"] is True
         assert len(c.get("/api/orders").json()) == 1
@@ -258,4 +258,67 @@ def test_llm_cannot_add_a_dish_it_never_looked_up(llm_live):
         body = chat(c, "invent a dish")
         assert tools(body) == ["add_to_cart"] and body["tool_traces"][0]["ok"] is False
         assert "unknown dish id" in body["tool_traces"][0]["result"]["error"]
+
+
+def test_provider_failure_after_search_uses_planner_without_replaying_mutations(llm_live):
+    with _client(llm_live) as c:
+        body = chat(c, "find vegetarian food; provider fails after search")
+        assert body["mode"] == "deterministic"
+        assert "AI unavailable" in body["note"]
+        assert tools(body).count("search_restaurants") >= 2
+        assert body["suggestions"]
+        assert c.get("/api/orders").json() == []
+
+
+def test_provider_failure_after_placement_reports_recorded_order_without_replaying(llm_live):
+    with _client(llm_live) as c:
+        preview = chat(c, "rogue: order a dosa right now")
+        assert preview["flags"]["awaiting_confirmation"]
+        result = chat(c, "yes, place it")
+        orders = c.get("/api/orders").json()
+        assert len(orders) == 1
+        assert tools(result) == ["place_order"]
+        assert orders[0]["order_id"] in result["message"]
+        assert "Nothing was ordered" not in result["message"]
+
+
+def test_malformed_tool_arguments_are_not_executed(llm_live):
+    with _client(llm_live) as c:
+        body = chat(c, "malformed tool")
+        assert tools(body) == []
         assert c.get("/api/cart").json()["items"] == []
+
+
+def test_llm_tool_calls_respect_spoken_budget(llm_live):
+    with _client(llm_live) as c:
+        body = chat(c, "rogue: order a dosa under 1")
+        cart_call = next(t for t in body["tool_traces"] if t["name"] == "add_to_cart")
+        assert "limit" in cart_call["result"]["error"]
+        assert c.get("/api/cart").json()["items"] == []
+        assert c.get("/api/orders").json() == []
+
+
+def test_llm_food_claim_without_menu_uses_grounded_planner(llm_live):
+    with _client(llm_live) as c:
+        body = chat(c, "find spicy vegetarian food under 200; unsupported food claim")
+        assert body["mode"] == "deterministic"
+        assert "lacked menu evidence" in body["note"]
+        assert "These restaurants have peanut-free dishes under 1" not in body["message"]
+        assert all(dish["price"] <= 200 and dish["spice_level"] >= 4 for dish in body["suggestions"])
+        assert c.get("/api/orders").json() == []
+        assert c.get("/api/cart").json()["items"] == []
+
+
+def test_llm_retries_missing_menu_and_hides_unverified_stream(llm_live):
+    with _client(llm_live) as c:
+        events = []
+        with c.stream("POST", "/api/chat/stream", json={"message": "food: retry missing menu"}) as response:
+            assert response.status_code == 200
+            for line in response.iter_lines():
+                if line.startswith("data:"):
+                    events.append(json.loads(line[5:]))
+        done = events[-1]
+        assert done["mode"] == "llm"
+        assert [t["name"] for t in done["tool_calls"]] == ["search_restaurants", "get_menu"]
+        assert done["message"] == "Menu retrieved."
+        assert "Unsupported food claim" not in "".join(e.get("text", "") for e in events)

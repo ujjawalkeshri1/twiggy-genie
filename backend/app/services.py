@@ -657,25 +657,42 @@ def preview_order(db: Session, user: User, extra_confirmed: bool = False) -> dic
 
 
 def place_order(db: Session, user: User, confirmation_id: str) -> dict:
-    preview = db.get(OrderPreview, confirmation_id) if confirmation_id else None
-    if not preview:
-        raise HTTPException(status_code=400, detail="Invalid confirmation ID")
-    if preview.user_id != user.id:
-        raise HTTPException(status_code=403, detail="Confirmation belongs to another user")
-    if preview.used:
-        raise HTTPException(status_code=409, detail="Confirmation ID was already used")
-    if preview.expires_at < utcnow():
-        raise HTTPException(status_code=410, detail="Confirmation ID expired")
-    items = db.scalars(select(CartItem).where(CartItem.user_id == user.id)).all()
-    if not items or cart_signature(items) != preview.cart_signature:
-        raise HTTPException(status_code=409, detail="Cart changed since preview")
-    cart = cart_view(db, user)
-    if cart["total"] != preview.total:
-        raise HTTPException(status_code=409, detail="Cart prices changed since preview")
-    restaurant = _validate_cart_for_order(db, user, cart)
-    if cart["total"] > settings.high_value_threshold and not preview.extra_confirmed:
-        raise HTTPException(status_code=409, detail="Additional confirmation is required")
     try:
+        now = utcnow()
+        consumed = db.execute(
+            update(OrderPreview)
+            .where(
+                OrderPreview.confirmation_id == confirmation_id,
+                OrderPreview.user_id == user.id,
+                OrderPreview.used.is_(False),
+                OrderPreview.expires_at >= now,
+            )
+            .values(used=True)
+            .execution_options(synchronize_session=False)
+        )
+        if consumed.rowcount != 1:
+            preview = db.get(OrderPreview, confirmation_id) if confirmation_id else None
+            if not preview:
+                raise HTTPException(status_code=400, detail="Invalid confirmation ID")
+            if preview.user_id != user.id:
+                raise HTTPException(status_code=403, detail="Confirmation belongs to another user")
+            if preview.used:
+                raise HTTPException(status_code=409, detail="Confirmation ID was already used")
+            if preview.expires_at < now:
+                raise HTTPException(status_code=410, detail="Confirmation ID expired")
+            raise HTTPException(status_code=409, detail="Confirmation ID could not be consumed")
+
+        preview = db.get(OrderPreview, confirmation_id)
+        items = db.scalars(select(CartItem).where(CartItem.user_id == user.id)).all()
+        if not items or cart_signature(items) != preview.cart_signature:
+            raise HTTPException(status_code=409, detail="Cart changed since preview")
+        cart = cart_view(db, user)
+        if cart["total"] != preview.total:
+            raise HTTPException(status_code=409, detail="Cart prices changed since preview")
+        restaurant = _validate_cart_for_order(db, user, cart)
+        if cart["total"] > settings.high_value_threshold and not preview.extra_confirmed:
+            raise HTTPException(status_code=409, detail="Additional confirmation is required")
+
         prep_max = max(db.get(Dish, item.dish_id).prep_minutes for item in items)
         eta = prep_max + travel_minutes(user, restaurant)
         order = Order(
@@ -699,7 +716,6 @@ def place_order(db: Session, user: User, confirmation_id: str) -> dict:
                 quantity=item["quantity"],
                 unit_price=item["unit_price"],
             ))
-        preview.used = True
         for item in items:
             db.delete(item)
         db.commit()
@@ -708,6 +724,13 @@ def place_order(db: Session, user: User, confirmation_id: str) -> dict:
     except Exception:
         db.rollback()
         raise
+
+
+def order_for_confirmation(db: Session, user: User, confirmation_id: str) -> dict | None:
+    order = db.scalar(select(Order).where(
+        Order.user_id == user.id, Order.confirmation_id == confirmation_id,
+    ))
+    return order_view(db, order) if order else None
 
 
 def advance_order(db: Session, order: Order) -> bool:

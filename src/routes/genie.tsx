@@ -82,7 +82,11 @@ function GeniePage() {
   const [seeded, setSeeded] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<{ mode: string; model: string | null } | null>(null);
+  const [mode, setMode] = useState<{
+    mode: string;
+    model: string | null;
+    note?: string | null;
+  } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const askedRef = useRef(false);
@@ -158,8 +162,8 @@ function GeniePage() {
         await streamChat(
           text,
           {
-            onStatus: (nextMode, model) =>
-              setMode((prev) => ({ mode: nextMode, model: model ?? prev?.model ?? null })),
+            onStatus: (nextMode, model, note) =>
+              setMode((prev) => ({ mode: nextMode, model: model ?? prev?.model ?? null, note })),
             onToolCall: (call) => patchLast((m) => ({ ...m, tools: [...m.tools, call] })),
             onToolResult: (result) =>
               patchLast((m) => ({
@@ -272,7 +276,9 @@ function GeniePage() {
                 {mode
                   ? mode.mode === "llm"
                     ? `AI model: ${mode.model ?? "connected"}`
-                    : "Built-in planner (no AI model configured on the server)"
+                    : mode.note
+                      ? "Built-in planner (fallback mode)"
+                      : "Built-in planner (no AI model configured on the server)"
                   : "Connecting"}
               </p>
             </div>

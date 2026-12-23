@@ -7,7 +7,7 @@ services:
     dockerfilePath: backend/Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: DATABASE_URL
         sync: false        # paste a PostgreSQL URL (for example from Neon)
@@ -15,6 +15,8 @@ services:
         generateValue: true
       - key: LLM_PROVIDER
         value: none
+      - key: EVAL_TOKEN_ENABLED
+        value: "false"
       - key: LLM_API_KEY
         sync: false
       - key: SIMULATOR_STEP_SECONDS

@@ -219,14 +219,8 @@ class RuleBrain:
             )
         return f"I can't prepare this order: {preview.get('error')}."
 
-    # -- intents ------------------------------------------------------------
-    async def respond(self, text: str) -> str:
-        p = parse(text, self.profile)
-        state = self.state
-        lower = p["lower"]
-
-        # remember limits stated in conversation
-        cons = state["constraints"]
+    def remember_constraints(self, p: dict) -> None:
+        cons = self.state["constraints"]
         new_request = bool(p["terms"] or p["cuisine"] or p["meal"] or p["full_names"])
         if new_request:
             for key in ("max_total", "max_eta"):
@@ -237,6 +231,14 @@ class RuleBrain:
             cons["max_eta"] = p["max_eta"]
         if p["exclude"]:
             cons["exclude_allergens"] = sorted(set(cons.get("exclude_allergens") or []) | set(p["exclude"]))
+
+    # -- intents ------------------------------------------------------------
+    async def respond(self, text: str) -> str:
+        p = parse(text, self.profile)
+        state = self.state
+        lower = p["lower"]
+        self.remember_constraints(p)
+        cons = state["constraints"]
 
         if not text.strip() or re.match(r"^\s*(hi|hello|hey|namaste|help|what can you do)\b[\s!.?]*$", text, re.I):
             return self._clarify(

@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +29,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-this-local-development-secret"
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 720
+    eval_token_enabled: bool = True
 
     # Browser origins allowed to call the API. Comma separated, exact origins.
     cors_origins: str = (
@@ -44,7 +46,14 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_base_url: str = ""
     llm_model: str = ""
-    llm_timeout_seconds: float = 45.0
+    llm_timeout_seconds: float = Field(default=45.0, gt=0, le=300)
+    llm_max_steps: int = Field(default=8, ge=1, le=20)
+    llm_max_output_tokens: int = Field(default=1024, ge=128, le=8192)
+    llm_max_concurrent_requests: int = Field(default=1, ge=1, le=32)
+    llm_requests_per_minute: int = Field(default=0, ge=0)
+    llm_tokens_per_minute: int = Field(default=0, ge=0)
+    llm_max_retries: int = Field(default=1, ge=0, le=5)
+    llm_max_wait_seconds: float = Field(default=5.0, ge=0, le=60)
     llm_input_cost_per_million: float = 0.0
     llm_output_cost_per_million: float = 0.0
     # Backward compatible names from the original project.
@@ -93,15 +102,16 @@ class Settings(BaseSettings):
         return self.jwt_secret in {
             "change-this-local-development-secret",
             "replace-with-a-long-random-secret",
+            "local-compose-development-secret-change-me",
             "",
         }
 
 
 LLM_PRESETS = {
-    "openai": ("https://api.openai.com/v1", "gpt-4o-mini"),
-    "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
-    "openrouter": ("https://openrouter.ai/api/v1", "openai/gpt-4o-mini"),
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.0-flash"),
+    "openai": ("https://api.openai.com/v1", "gpt-5.4-mini"),
+    "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
+    "openrouter": ("https://openrouter.ai/api/v1", "openai/gpt-5.4-mini"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-helium"),
 }
 
 

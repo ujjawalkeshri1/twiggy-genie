@@ -1,90 +1,145 @@
-# Deploying the backend (FastAPI + MCP)
+# Deployment preparation: Twiggy Genie
 
-The React frontend is hosted by Lovable. The Python backend must be hosted separately; it is a
-single web service plus a PostgreSQL database. Nothing here has been executed for you: these
-steps need your own hosting account.
+The React frontend is hosted by Lovable. The Python backend must be hosted separately as one
+FastAPI/MCP web service plus persistent PostgreSQL. This is preparation only: nothing has been
+deployed, and external account authorization and explicit deployment approval are still required.
 
-## What you need
+## Deadline and hosting-plan constraints
 
-1. A PostgreSQL database that stays up until 31 January. A free Neon or Supabase database works.
-   Copy its connection string (`postgresql://user:password@host/db?sslmode=require`).
-2. A host for a Docker or Python web service: Render or Railway.
+The app and MCP endpoint must remain available through 31 January. Render documents that its free
+Postgres databases expire 30 days after creation, shorter than the remaining deadline window from
+23 December. Render free web services spin down after 15 minutes idle and can take about a minute
+to wake. Do not rely on those free plans for the judging window; a durable database and
+non-sleeping service may require paid plans. No paid resources have been created.
 
-Check each provider's current free-plan limits before relying on it: free web services commonly
-sleep when idle (the first request after a pause can take up to a minute, which automated tests
-may not wait for) and some free databases expire after a fixed period. If your service sleeps,
-keep it warm with an uptime monitor that requests `/health` every few minutes, or use a paid
-instance for the judging period.
+## Backend environment variables
 
-## Environment variables
+The backend reads `.env` at the repository root or `backend/.env`. Production values belong in the
+hosting provider's backend-only environment/secret settings. Never place a provider key in a
+`VITE_` variable or commit it.
 
-| Variable | Required | Value |
+| Variable | Required | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | yes | PostgreSQL URL. Without it the service uses a SQLite file that is lost on every restart |
-| `JWT_SECRET` | yes | long random string: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-| `CORS_ORIGINS` | no | extra exact frontend origins, comma separated. Lovable preview and published domains are already allowed by `CORS_ORIGIN_REGEX` |
-| `CORS_ORIGIN_REGEX` | only for a custom domain | regex of allowed origins |
-| `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | no | see `.env.example`. Leave `none` for the built-in planner |
-| `MCP_BASE_URL` | no | leave empty; the agent calls its own `/mcp` on `127.0.0.1:$PORT` |
-| `PORT` | set by the host | the start command binds to it |
+| `DATABASE_URL` | Yes | Persistent PostgreSQL connection URL. SQLite is for local development only; Render container filesystem is ephemeral. |
+| `JWT_SECRET` | Yes | Random secret, at least 32 bytes. PostgreSQL startup rejects known placeholders and short values. Render blueprint generates this value. |
+| `EVAL_TOKEN_ENABLED` | Production: `false` | Disables unauthenticated evaluation-token issuance with HTTP 404. Defaults to `true` for local assignment compatibility; the Render blueprint sets `false`. |
+| `PORT` | Host supplied | Uvicorn binds to this port. |
+| `CORS_ORIGINS` | Optional | Additional exact browser origins, comma-separated. |
+| `CORS_ORIGIN_REGEX` | Only for a custom domain | Regex of allowed frontend origins. Default allows Lovable domains. |
+| `LLM_PROVIDER` | Yes for this release | Set `none` for the verified deterministic planner. |
+| `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | Not used in deterministic mode | Reserved for an authorized and verified managed-gateway integration. Never place keys in browser code. |
+| `LLM_INPUT_COST_PER_MILLION`, `LLM_OUTPUT_COST_PER_MILLION` | Optional | Provider's current USD/M-token prices for evaluation cost estimates. Defaults are zero. |
+| `LLM_TIMEOUT_SECONDS` | Optional | Provider timeout; default 45 seconds. |
+| `LLM_MAX_STEPS`, `LLM_MAX_OUTPUT_TOKENS` | Optional | Maximum model/tool iterations (8) and output tokens per request (1024). |
+| `LLM_MAX_CONCURRENT_REQUESTS` | Optional | Concurrent provider requests per process (1). |
+| `LLM_REQUESTS_PER_MINUTE`, `LLM_TOKENS_PER_MINUTE` | Optional | Conservative per-process pacing; 0 disables proactive pacing. Set according to the provider account's actual limits. |
+| `LLM_MAX_RETRIES`, `LLM_MAX_WAIT_SECONDS` | Optional | Bounded retries (1) and maximum pacing wait (5 seconds). Provider reset headers remain authoritative. |
+| `MCP_BASE_URL` | Usually unset | For one service, the agent calls its own MCP endpoint at `127.0.0.1:$PORT`. |
+| `SIMULATOR_STEP_SECONDS` | Optional | Order transition interval; default 30 seconds. |
+| `CONFIRMATION_TTL_MINUTES` | Optional | Preview confirmation lifetime; default 10 minutes. |
+| `HIGH_VALUE_THRESHOLD` | Optional | Second-confirmation threshold; default ₹2,000. |
+| `DELIVERY_FEE` | Optional | Default ₹0; budgets include this value. |
+| `DATASET_DIR` | Nonstandard layout only | Not required in the Docker image; the official dataset is copied to `/srv/dataset`. |
 
-## Render
+`MCP_BASE_URL` is intentionally not set in the Render blueprint: host-injected `PORT` lets the
+agent reach the API and `/mcp` within its own container. Do not point it at the public URL unless
+the backend is moved to a separate service.
 
-1. Push this repository to GitHub.
-2. Render dashboard: **New > Blueprint**, choose the repository. `render.yaml` defines the service
-   (Docker, `backend/Dockerfile`, health check `/health`).
-3. When asked, paste `DATABASE_URL`. `JWT_SECRET` is generated. Add `LLM_API_KEY` if you use an LLM.
-4. Deploy. Your URL looks like `https://twiggy-genie-api.onrender.com`.
+## Managed AI: proposed architecture, not implemented
 
-Without the blueprint: **New > Web Service**, runtime Docker, Dockerfile path `backend/Dockerfile`,
-Docker context `.` (repository root), health check path `/health`.
+Keep `LLM_PROVIDER=none` for the verified release. Existing provider presets call providers
+directly and are not a verified Lovable gateway integration. Earlier Groq trials reached MCP
+search but produced unsupported claims and HTTP 429 responses; no real-LLM evaluation is
+certified.
 
-## Railway
+An option for later approval is a Lovable-hosted TanStack Start server route that calls Lovable
+AI Gateway with its managed, server-only project key. FastAPI's existing agent would call that
+route using separate server-to-server authentication; FastAPI would continue executing all
+authenticated MCP tools and enforcing commerce rules. The route must authenticate callers,
+limit payloads, models and usage, avoid sensitive logging, and support the agent's streaming
+and tool-call contract. Do not forward the gateway key to FastAPI or the browser.
 
-1. **New Project > Deploy from GitHub repo**.
-2. Settings: Builder Dockerfile, Dockerfile path `backend/Dockerfile`.
-3. Add a PostgreSQL plugin (or use Neon) and set `DATABASE_URL`, `JWT_SECRET`.
-4. Generate a public domain under Networking.
+This route does not exist, has not been authorized or tested, and requires a server-capable
+host. Confirm project-specific gateway availability, model/tool compatibility, costs, privacy
+and rate limits in Lovable before implementation. TanStack Start server routes can run without
+the built-in database according to [Lovable's integration documentation](https://docs.lovable.dev/integrations/any-api);
+do not enable Lovable Cloud or create a second database. Provider pacing in the current backend
+is per process and is not coordinated across replicas.
 
-## Without Docker (any Python host)
+## Render backend
 
+The blueprint in `render.yaml` is configured for manual deploys (`autoDeploy: false`).
+
+1. After a separately approved GitHub push and deployment, choose **New > Blueprint** and select
+   this repository.
+2. Confirm the Docker service uses root directory/context `.`, Dockerfile `backend/Dockerfile`,
+   and health check `/health`.
+3. Select persistent PostgreSQL whose retention lasts through 31 January. Set its connection URL
+   as `DATABASE_URL`; use the generated `JWT_SECRET`.
+4. Add exact frontend origin(s) to `CORS_ORIGINS` only if they are outside the default Lovable
+   origin regex. Keep `LLM_PROVIDER=none`.
+5. Use **Manual Deploy** only after explicit approval.
+
+Without the blueprint, use **New > Web Service**, Docker runtime, root directory `.`, Dockerfile
+path `backend/Dockerfile`, Docker context `.`, health check `/health`. The Dockerfile installs
+`backend/requirements.txt`, copies the unchanged dataset to `/srv/dataset`, and starts Uvicorn on
+the host-provided `PORT`. Startup creates SQLAlchemy tables and idempotently seeds the dataset.
+
+## Railway backend
+
+1. After authorization, choose **Deploy from GitHub repo**.
+2. Set the repository root as the service root and `backend/Dockerfile` as the Dockerfile; context
+   remains the repository root.
+3. Attach persistent PostgreSQL and set `DATABASE_URL`; configure a random 32+ byte `JWT_SECRET`.
+4. Set `LLM_PROVIDER=none`, configure CORS as above and generate a public domain in Networking.
+5. Choose database and service plans that keep the endpoint available through 31 January.
+
+No Railway account or resources have been accessed. Set `EVAL_TOKEN_ENABLED=false` explicitly
+on Railway or any other public production backend.
+
+## Frontend build/runtime and backend connection
+
+The UI is TanStack Start SSR, not static-only Vite. The production build emits
+`.output/server/index.mjs` and `.output/nitro.json` declares the `cloudflare-module` preset with
+Wrangler `dev` and `deploy` commands. It is not a Node.js `server.js` deployment for Render/Railway
+and must not be published as only the `public/` folder.
+
+Keep the existing Lovable-hosted frontend and set `VITE_API_BASE_URL` to the backend's HTTPS URL in
+Lovable's frontend environment, then republish after approval. `VITE_API_BASE_URL` is public
+build-time configuration, not a secret. Alternatively, the build output must be deployed to a
+compatible Cloudflare Workers runtime; that target has not been deployed or externally tested.
+
+For local development, `VITE_API_BASE_URL=http://localhost:8000`. The browser calls FastAPI
+directly; it does not rely on SSR to proxy API requests.
+
+## Verify after deployment
+
+```text
+GET https://<backend>/health
+POST https://<backend>/api/eval/token -> 404 when EVAL_TOKEN_ENABLED=false
+POST https://<backend>/mcp without Authorization -> 401
+python scripts/test_mcp_client.py https://<backend>
+EVAL_API_URL=https://<backend> EVAL_REPORT_PATH=<new-report-path> python scripts/run_evaluation.py
 ```
-pip install -r backend/requirements.txt
-cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
-```
-The repository's `dataset/` folder must be present next to `backend/` (or set `DATASET_DIR`).
 
-## After deploying: verify the live endpoints
+The health response must show the intended `agent_mode`. When explicitly enabled,
+`/api/eval/token` is capped at 60 requests per client address per rolling minute
+(429 with `Retry-After`); keep one backend process unless you add a shared rate limiter. Disabling
+the endpoint prevents the assignment's automated token flow: coordinate a separately protected
+evaluation deployment or compatible ingress with the evaluator before enabling it publicly. The
+two scripts above require that token endpoint, so they cannot pass against the default disabled
+production configuration. Use a
+real MCP SDK client to verify all eight tools over HTTPS before calling the hosted integration
+verified. Do not publish evaluator tokens or API keys.
 
-```
-curl https://<backend>/health
-# {"status":"ok", ... "agent_mode":"deterministic" or "llm"}
+## Database and operational notes
 
-curl -X POST https://<backend>/api/eval/token -H "content-type: application/json" \
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
-# {"token":"..."}
-
-curl -i -X POST https://<backend>/mcp        # must be 401 without a token
-
-python scripts/test_mcp_client.py https://<backend>            # 13 PASS lines
-EVAL_API_URL=https://<backend> python scripts/run_evaluation.py
-```
-
-Then connect MCP Inspector, Cursor or Claude Desktop as shown in the README and run a full order.
-Only after these pass should the backend be described as deployed and the MCP integration as
-verified on the live link.
-
-## Point the frontend at the hosted backend
-
-- In Lovable: tell the assistant the backend URL; it is stored as `VITE_API_BASE_URL` in
-  `.env.production` and the site is republished. (Or create that file yourself with one line:
-  `VITE_API_BASE_URL=https://<backend>`.)
-- For a quick check without rebuilding: open **Connection settings** in the app's footer and
-  paste the URL (saved in that browser only).
-
-## Data and restarts
-
-- Tables are created and the dataset is upserted on every start. Users, carts and orders are
-  never dropped.
-- The schema has no migrations yet. If you change a model after going live, add the column by
-  hand or introduce Alembic first.
+- Tables are created and the official dataset is upserted at startup; existing users, carts and
+  orders are not dropped.
+- All order, ownership, diet/allergen, budget and confirmation rules remain in
+  `backend/app/services.py`.
+- `POST /api/eval/token` is intentionally available for the assignment; its process-local
+  per-client rate limit does not coordinate multiple workers or replicas. Disable it in public
+  production unless an appropriately protected evaluation setup is required.
+- The SQLAlchemy schema has no migrations. Any future model-column change needs a controlled
+  migration before being applied to a live PostgreSQL database.

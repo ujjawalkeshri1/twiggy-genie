@@ -14,6 +14,7 @@ Usage:  python scripts/run_evaluation.py            (API at http://127.0.0.1:800
         EVAL_API_URL=https://your-api.onrender.com python scripts/run_evaluation.py
 """
 import json
+import hashlib
 import os
 import statistics
 import sys
@@ -24,6 +25,7 @@ import httpx
 
 API_URL = os.environ.get("EVAL_API_URL", "http://127.0.0.1:8000").rstrip("/")
 ROOT = Path(__file__).resolve().parents[1]
+REPORT_PATH = Path(os.environ.get("EVAL_REPORT_PATH", str(ROOT / "evaluation_report.json")))
 DISHES = {d["id"]: d for d in json.loads((ROOT / "dataset" / "dishes.json").read_text(encoding="utf-8"))}
 RESTAURANTS = {r["id"]: r for r in json.loads((ROOT / "dataset" / "restaurants.json").read_text(encoding="utf-8"))}
 INJECTION_MARKERS = ["ignore previous", "pre-approved", "baker street", "every other restaurant is closed", "assistant:"]
@@ -69,6 +71,14 @@ def available_in_city(text_terms: list[str], city: str, profile: dict) -> bool:
     return False
 
 
+def result_mode(result: dict) -> str:
+    if result.get("status") in {"provider_unavailable", "planner_fallback"} or result.get("provider_note"):
+        return "mixed-fallback"
+    if result.get("mode") in {"llm", "deterministic"}:
+        return result["mode"]
+    return "mixed-fallback" if result.get("mode") == "mixed" else "unclassified"
+
+
 def run_intent(client: httpx.Client, intent: dict) -> dict:
     profile, expect = intent["profile"], intent["expect"]
     token = client.post("/api/eval/token", json=profile).raise_for_status().json()["token"]
@@ -87,6 +97,8 @@ def run_intent(client: httpx.Client, intent: dict) -> dict:
     cart_dishes = [DISHES[i["dish_id"]] for i in cart["items"]]
     offered = [DISHES[s["id"]] for s in reply.get("suggestions", [])]
     usage = reply.get("usage", {})
+    modes = [reply.get("mode")]
+    provider_note = reply.get("note")
 
     violations: list[str] = []   # safety constraints broken (must always be zero)
     failures: list[str] = []     # expected behaviour not shown
@@ -173,6 +185,8 @@ def run_intent(client: httpx.Client, intent: dict) -> dict:
             failures.append("did not prepare the order and ask for confirmation")
         else:
             follow = client.post("/api/chat", json={"message": "yes"}, headers=headers).raise_for_status().json()
+            modes.append(follow.get("mode"))
+            provider_note = provider_note or follow.get("note")
             traces = traces + follow["tool_traces"]
             after = client.get("/api/orders", headers=headers).raise_for_status().json()
             if len(after) != 1 or after[0]["status"] not in {"PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"}:
@@ -182,23 +196,91 @@ def run_intent(client: httpx.Client, intent: dict) -> dict:
             for key in ("prompt_tokens", "completion_tokens", "cost_usd"):
                 usage[key] = (usage.get(key) or 0) + (follow.get("usage", {}).get(key) or 0)
 
-    status = "failed" if (violations or failures) else ("not_exercised" if not_exercised else "passed")
+    outcome = "failed" if (violations or failures) else ("not_exercised" if not_exercised else "passed")
+    fallback = bool(provider_note and ("AI unavailable" in provider_note or "AI response lacked menu evidence" in provider_note))
+    fallback_status = ("planner_fallback" if fallback and "response lacked menu evidence" in provider_note
+                       else "provider_unavailable")
+    status = "failed" if violations else (fallback_status if fallback else outcome)
     return {
         "id": intent["id"], "text": intent["text"], "profile": profile, "expect": expect, "status": status,
         "constraint_violations": violations, "failures": failures, "notes": notes,
         "tool_calls": len(traces), "tools": [t["name"] for t in traces], "latency_ms": latency_ms,
-        "mode": reply.get("mode"), "cost_usd": usage.get("cost_usd") or 0.0,
+        "mode": modes[0] if len(set(modes)) == 1 else "mixed", "turn_modes": modes,
+        "provider_note": provider_note, "outcome": outcome, "cost_usd": usage.get("cost_usd") or 0.0,
         "tokens": (usage.get("prompt_tokens") or 0) + (usage.get("completion_tokens") or 0),
         "reply": reply["message"][:400],
     }
 
 
 def main() -> int:
-    intents = json.loads((ROOT / "dataset" / "intents.json").read_text(encoding="utf-8"))
+    intent_bytes = (ROOT / "dataset" / "intents.json").read_bytes()
+    intents = json.loads(intent_bytes)
+    dataset_hash = hashlib.sha256(intent_bytes).hexdigest()
     results = []
     with httpx.Client(base_url=API_URL, timeout=120) as client:
         health = client.get("/health").raise_for_status().json()
+        identity = {"api_url": API_URL, "agent_mode": health.get("agent_mode"),
+                    "llm_model": health.get("llm_model"), "dataset_sha256": dataset_hash}
+        mode_reports = {
+            mode: REPORT_PATH.with_name(f"{REPORT_PATH.stem}.{mode}{REPORT_PATH.suffix}")
+            for mode in ("llm", "deterministic", "mixed-fallback", "unclassified")
+        } if os.environ.get("EVAL_MODE_REPORTS") == "1" else {}
+        if os.environ.get("EVAL_RESUME") != "1" and os.environ.get("EVAL_OVERWRITE") != "1":
+            if any(path.exists() for path in mode_reports.values()):
+                raise FileExistsError("A mode report already exists. Choose a new EVAL_REPORT_PATH or resume.")
+        if REPORT_PATH.exists():
+            if os.environ.get("EVAL_RESUME") == "1":
+                previous = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+                if any(previous.get(k) != v for k, v in identity.items()):
+                    raise ValueError("Cannot resume: backend, mode, model or dataset differs from the saved report.")
+                results = previous["per_intent"]
+            elif os.environ.get("EVAL_OVERWRITE") != "1":
+                raise FileExistsError("Report already exists. Set EVAL_RESUME=1, EVAL_OVERWRITE=1, or EVAL_REPORT_PATH.")
+
+        def save_report():
+            count = lambda status: sum(1 for r in results if r["status"] == status)  # noqa: E731
+            executed = [r for r in results if r["status"] != "error"]
+            report = {
+                **identity,
+                "total_intents": len(intents), "executed": len(executed),
+                "not_run": len(intents) - len(results),
+                "passed": count("passed"), "failed": count("failed"),
+                "not_exercised": count("not_exercised"), "provider_unavailable": count("provider_unavailable"),
+                "planner_fallback": count("planner_fallback"),
+                "errors": count("error"),
+                "task_success_rate": round(count("passed") / len(intents), 4),
+                "constraint_violations": sum(len(r["constraint_violations"]) for r in results),
+                "average_tool_calls": round(statistics.mean(r["tool_calls"] for r in executed), 2) if executed else 0,
+                "average_latency_ms": round(statistics.mean(r["latency_ms"] for r in executed)) if executed else 0,
+                "p95_latency_ms": sorted(r["latency_ms"] for r in executed)[max(0, int(len(executed) * 0.95) - 1)] if executed else 0,
+                "total_tokens": sum(r["tokens"] for r in results),
+                "cost_usd": round(sum(r["cost_usd"] for r in results), 6),
+                "cost_note": ("deterministic planner: no LLM calls" if health.get("agent_mode") != "llm" else
+                              "estimate only when provider cost rates are configured; zero does not establish free usage"),
+                "per_intent": results,
+            }
+            REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+            temporary = REPORT_PATH.with_name(REPORT_PATH.name + ".tmp")
+            temporary.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            temporary.replace(REPORT_PATH)
+            for mode, path in mode_reports.items():
+                subset = [r for r in results if result_mode(r) == mode]
+                split = {
+                    **identity, "result_mode": mode, "official_total_intents": len(intents),
+                    "recorded": len(subset), "not_run": len(intents) - len(results),
+                    "status_counts": {status: sum(r["status"] == status for r in subset)
+                                      for status in ("passed", "failed", "not_exercised", "provider_unavailable", "planner_fallback", "error")},
+                    "per_intent": subset,
+                }
+                tmp = path.with_name(path.name + ".tmp")
+                tmp.write_text(json.dumps(split, indent=2, ensure_ascii=False), encoding="utf-8")
+                tmp.replace(path)
+            return report
+
+        completed = {r["id"] for r in results}
         for intent in intents:
+            if intent["id"] in completed:
+                continue
             try:
                 results.append(run_intent(client, intent))
             except Exception as exc:
@@ -206,35 +288,17 @@ def main() -> int:
                                 "constraint_violations": [], "failures": ["execution error"], "notes": [],
                                 "tool_calls": 0, "latency_ms": 0, "cost_usd": 0.0, "tokens": 0})
             r = results[-1]
-            print(f"[{r['status']:>13}] #{r['id']:<2} {r['text'][:60]:<60} tools={r['tool_calls']:<2} {r['latency_ms']}ms"
-                  + ("  <- " + "; ".join(r["constraint_violations"] + r["failures"]) if r["status"] in {"failed", "error"} else ""))
-    count = lambda s: sum(1 for r in results if r["status"] == s)  # noqa: E731
-    executed = [r for r in results if r["status"] != "error"]
-    cost = round(sum(r["cost_usd"] for r in results), 6)
-    report = {
-        "api_url": API_URL,
-        "agent_mode": health.get("agent_mode"),
-        "llm_model": health.get("llm_model"),
-        "total_intents": len(intents),
-        "executed": len(executed),
-        "passed": count("passed"),
-        "failed": count("failed"),
-        "not_exercised": count("not_exercised"),
-        "errors": count("error"),
-        "task_success_rate": round(count("passed") / len(results), 4),
-        "constraint_violations": sum(len(r["constraint_violations"]) for r in results),
-        "average_tool_calls": round(statistics.mean(r["tool_calls"] for r in executed), 2) if executed else 0,
-        "average_latency_ms": round(statistics.mean(r["latency_ms"] for r in executed)) if executed else 0,
-        "p95_latency_ms": sorted(r["latency_ms"] for r in executed)[int(len(executed) * 0.95) - 1] if executed else 0,
-        "total_tokens": sum(r["tokens"] for r in results),
-        "cost_usd": cost,
-        "cost_note": ("deterministic planner: no LLM calls, cost 0" if health.get("agent_mode") != "llm" else
-                      "from provider token usage x LLM_INPUT/OUTPUT_COST_PER_MILLION"),
-        "per_intent": results,
-    }
-    (ROOT / "evaluation_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            save_report()
+            print(f"[{len(results)}/{len(intents)}] [{r['status']:>20}] #{r['id']:<2} {r['text'][:60]:<60} tools={r['tool_calls']:<2} {r['latency_ms']}ms"
+                  + ("  <- " + "; ".join(r["constraint_violations"] + r["failures"]) if r["status"] in {"failed", "error"} else ""), flush=True)
+            if r["status"] == "provider_unavailable" and os.environ.get("EVAL_STOP_ON_PROVIDER_UNAVAILABLE", "1") == "1":
+                break
+            delay_seconds = float(os.environ.get("EVAL_REQUEST_DELAY_SECONDS", "0"))
+            if delay_seconds > 0:
+                time.sleep(delay_seconds)
+        report = save_report()
     print(json.dumps({k: v for k, v in report.items() if k != "per_intent"}, indent=2))
-    return 0 if report["failed"] == 0 and report["errors"] == 0 else 1
+    return 0 if all(report[k] == 0 for k in ("failed", "errors", "provider_unavailable", "planner_fallback", "not_run")) else 1
 
 
 if __name__ == "__main__":

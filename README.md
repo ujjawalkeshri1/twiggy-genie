@@ -65,6 +65,15 @@ backend from the app's **Connection settings** page (footer link).
 
 ### 3. Docker (optional)
 
+The sample `.env` contains a placeholder JWT secret for local SQLite use. For Docker's PostgreSQL
+stack, replace it with a random value before starting Compose (this command writes it into `.env`
+without printing the generated value):
+
+```powershell
+$secret = python -c "import secrets; print(secrets.token_urlsafe(48))"
+(Get-Content .env) -replace '^JWT_SECRET=.*$', "JWT_SECRET=$secret" | Set-Content -Encoding ascii .env
+```
+
 ```powershell
 docker compose up --build
 ```
@@ -84,7 +93,9 @@ curl -X POST http://localhost:8000/api/eval/token -H "content-type: application/
 # {"token":"<jwt>", ...}
 ```
 
-Each call creates a fresh user with that profile. Use the `token` as `Authorization: Bearer <token>`
+Each call creates a fresh user with that profile. The production Render blueprint disables this
+endpoint with `EVAL_TOKEN_ENABLED=false`; see [deployment instructions](docs/DEPLOYMENT.md)
+before arranging assignment evaluation. Use the `token` as `Authorization: Bearer <token>`
 for the REST API and as the MCP bearer token. `diet` is one of `veg`, `jain`, `eggetarian`, `nonveg`.
 
 ## Connecting an MCP client
@@ -115,29 +126,49 @@ Genie always works through the MCP tools, behind a guard layer written in code
 
 - `LLM_PROVIDER=none` (default): a deterministic, rule-based planner. No key needed. It is not a
   language model and understands a limited range of phrasing.
-- `LLM_PROVIDER=groq | gemini | openrouter | openai | custom` with `LLM_API_KEY`: a real LLM
-  tool-calling loop with streaming. If the provider fails before any tool ran, Genie falls back
-  to the planner and says so.
+- The code also contains an LLM tool-calling loop with streaming. If the provider fails before a mutation, or returns a food
+  recommendation without menu evidence, Genie falls back to the planner and says so. It does
+  not replay an attempted mutation; an unknown outcome requires checking cart and orders.
+
+Never put an AI key in browser code or a `VITE_` variable. Historical Groq calls reached the MCP tools,
+but rate limits and unsupported food claims were observed; end-to-end LLM reliability is not
+yet verified. The guard now falls back on missing menu evidence, but is not a general
+hallucination detector.
+
+The existing provider presets call providers directly. Project instructions require model calls
+through Lovable's managed gateway. A Lovable-hosted inference route is a proposed, unimplemented
+option, not an available integration. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Keep
+`LLM_PROVIDER=none` until an authorized gateway integration has been implemented and verified.
+
+`POST /api/eval/token` remains open for the assignment contract and is capped at 60 requests per
+client address per rolling minute (HTTP 429 with `Retry-After` when over the limit).
 
 ## Tests and results
 
-Run on 22 Dec 2026 in the development sandbox (Linux, Python 3.13, SQLite unless stated).
+Latest post-security-fix verification: 23 Dec 2026 on Windows, Python 3.12 and Node.js 26.
+The evaluation and browser journeys used a separate temporary SQLite database; the existing
+`backend/twiggy.db` was not used or modified.
 
 | Suite | Command | Result |
 | --- | --- | --- |
 | Dataset validation | `python scripts/validate_dataset.py` | 120 restaurants, 3,000 dishes, 40 intents, 0 broken references |
-| Backend + MCP + agent | `cd backend && python -m pytest -q` | **49 passed** |
-| MCP smoke test (real client) | `python scripts/test_mcp_client.py [url]` | 13/13 checks passed |
-| 40 official intents | `python scripts/run_evaluation.py` | see below |
-| Same checks on PostgreSQL 16 | MCP smoke + evaluation against a Postgres-backed server | passed, same numbers |
-| Frontend unit tests | `bun run test` | 4 passed |
-| Browser journey (Playwright) | `python scripts/e2e_browser.py` | 18/18 checks passed, 0 console errors |
+| Backend + MCP + agent + security regressions | `cd backend && python -m pytest -q` | **73 passed**, 1 dependency deprecation warning |
+| MCP smoke test (official SDK client) | `python scripts/test_mcp_client.py [url]` | 13/13 checks passed against isolated local backend |
+| 40 official intents | `python scripts/run_evaluation.py` | 36 passed, 0 failed, 4 not exercised; deterministic mode |
+| Frontend unit tests | `npm run test` | 4 passed |
+| TypeScript | `npx tsc --noEmit` | passed |
+| ESLint | `npm run lint` | 0 errors, 9 existing Fast Refresh warnings |
+| Production frontend build | `npm run build` | passed; TanStack Start SSR output uses the `cloudflare-module` preset |
+| Browser journey (Playwright) | `python scripts/e2e_browser.py` | 18/18 checks passed, 0 console/page errors |
+| PostgreSQL / Docker Compose | Not rerun in this audit | No local PostgreSQL or Docker executable available; deployment remains unverified |
 
 ### Evaluation (M6): all 40 sample intents, end to end
 
 `scripts/run_evaluation.py` creates a fresh user per intent, sends the text to the real agent,
 then checks the `expect` block against the tool trace, the user's actual cart and orders, and the
 dataset. For `confirm_before_order` it also replies "yes" and verifies the order is placed only then.
+The [23 December deterministic report](docs/evaluation-deterministic-2026-12-23.json) is separate
+from the preserved earlier mixed-mode `evaluation_report.json`; it is not an LLM evaluation.
 
 | Metric | Value (deterministic planner) |
 | --- | --- |
@@ -147,7 +178,7 @@ dataset. For `confirm_before_order` it also replies "yes" and verifies the order
 | Not exercised | 4 |
 | Constraint violations (diet, allergen, budget, closed, unconfirmed order, injection) | 0 |
 | Average tool calls per intent | 5.1 |
-| Average latency | ~0.76 s (p95 ~1.1 s) |
+| Average latency | 696 ms (p95 1,066 ms) |
 | Cost | 0 (no LLM calls in this mode) |
 
 The four "not exercised" intents ask for something the dataset cannot provide, so the expected
@@ -161,10 +192,20 @@ still passed:
 - #34 "a dessert under 150" in Hyderabad, vegetarian with a tree-nut allergy: no safe dish at or
   under ₹150 exists.
 
-Full per-intent output: [evaluation_report.json](evaluation_report.json).
-The evaluation has **not** been run with a real LLM (no provider key was available); the LLM
-loop is tested against a scripted OpenAI-compatible stub only. Re-run the script after setting
-`LLM_PROVIDER` to get LLM numbers and cost.
+The table above describes the new deterministic run, not the existing
+[evaluation_report.json](evaluation_report.json), which preserves the subsequent Groq run:
+5 passed, 33 failed, 2 not exercised. Earlier evaluation versions could mix follow-up modes,
+so those counts cannot establish a clean real-LLM score. The revised runner checkpoints each
+intent and separates provider-unavailable and planner-fallback outcomes. Do not rerun all 40
+until representative real-provider flows work reliably. Provider settings and safe resume
+instructions are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/TESTING.md](docs/TESTING.md).
+
+### Repository submission checklist
+
+GitHub reports that this public repository was created on 22 Dec 2026, after the brief's
+21 Dec unlock. The current project commits are dated 22–23 Dec and therefore do not yet
+demonstrate activity across the full five-day build window. No further commits or pushes were
+made during this audit.
 
 ## Feature status
 
@@ -181,8 +222,9 @@ loop is tested against a scripted OpenAI-compatible stub only. Re-run the script
 | G3 Live order tracking pushed into chat | Not implemented (order pages poll every 3 s) |
 | Bonus (voice, group orders, weather) | Not implemented. Basic Hinglish words are understood by the planner |
 | `POST /api/eval/token` returning `{"token": ...}` | Verified |
-| Hosted backend / live link | Not done: needs your hosting account. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| Docker Compose | Written, not executed (no Docker in the build environment) |
+| Security fixes | Verified: production JWT guard, atomic one-use order confirmation, evaluation-token rate limit |
+| Hosted backend / live link through 31 January | Not deployed: needs your account authorization and explicit approval. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Docker Compose | Written, not executed (Docker is unavailable in this environment) |
 
 More detail: [docs/REQUIREMENTS_MATRIX.md](docs/REQUIREMENTS_MATRIX.md) and [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md).
 
