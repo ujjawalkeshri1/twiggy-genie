@@ -79,3 +79,13 @@ def test_fallback_is_not_counted_as_real_llm_mode():
     spec.loader.exec_module(runner)
     assert runner.result_mode({"mode": "llm", "status": "passed"}) == "llm"
     assert runner.result_mode({"mode": "deterministic", "status": "planner_fallback"}) == "mixed-fallback"
+
+
+def test_successful_fallback_is_not_reported_as_provider_unavailable():
+    script = Path(__file__).resolve().parents[2] / "scripts" / "run_evaluation.py"
+    spec = importlib.util.spec_from_file_location("evaluation_status_test", script)
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    assert runner.evaluation_status([], [], "passed", True, "AI unavailable (provider rate limit)") == "passed"
+    assert runner.evaluation_status([], [], "not_exercised", True, "AI unavailable (provider HTTP 503)") == "not_exercised"
+    assert runner.evaluation_status([], ["did not ask"], "failed", True, "AI unavailable") == "failed"

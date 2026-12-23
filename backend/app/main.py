@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -95,6 +96,7 @@ def health():
         "status": "ok",
         "service": "twiggy-genie",
         "version": app.version,
+        "source_commit": os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("SOURCE_COMMIT"),
         "agent_mode": "llm" if llm else "deterministic",
         "llm_provider": llm["provider"] if llm else None,
         "llm_model": llm["model"] if llm else None,

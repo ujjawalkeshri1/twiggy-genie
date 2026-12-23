@@ -174,7 +174,7 @@ The evaluation and browser journeys used a separate temporary SQLite database; t
 | Suite | Command | Result |
 | --- | --- | --- |
 | Dataset validation | `python scripts/validate_dataset.py` | 120 restaurants, 3,000 dishes, 40 intents, 0 broken references |
-| Backend + MCP + agent + security regressions | `cd backend && python -m pytest -q` | **87 passed**, 1 dependency deprecation warning |
+| Backend + MCP + agent + security regressions | `cd backend && python -m pytest -q` | **96 passed**, 1 dependency deprecation warning |
 | Gemini provider reliability | `cd backend && python -m pytest -q tests/test_llm_reliability.py` | **7 passed** |
 | MCP smoke test (official SDK client) | `python scripts/test_mcp_client.py [url]` | 13/13 checks passed against isolated local backend |
 | 40 official intents | `python scripts/run_evaluation.py` | 36 passed, 0 failed, 4 not exercised; deterministic mode |

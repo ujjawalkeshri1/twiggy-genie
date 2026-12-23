@@ -36,6 +36,7 @@ hosting provider's backend-only environment/secret settings. Never place a provi
 | `LLM_MAX_CONCURRENT_REQUESTS` | Optional | Concurrent provider requests per process (1). |
 | `LLM_REQUESTS_PER_MINUTE`, `LLM_TOKENS_PER_MINUTE` | Optional | Conservative per-process pacing; 0 disables proactive pacing. Set according to the provider account's actual limits. |
 | `LLM_MAX_RETRIES`, `LLM_MAX_WAIT_SECONDS` | Optional | Bounded retries (1) and maximum pacing wait (5 seconds). Provider reset headers remain authoritative. |
+| `EVAL_TOKEN_REQUESTS_PER_MINUTE` | Optional | Evaluation-token issuance limit per client (default 60). |
 | `MCP_BASE_URL` | Usually unset | For one service, the agent calls its own MCP endpoint at `127.0.0.1:$PORT`. |
 | `SIMULATOR_STEP_SECONDS` | Optional | Order transition interval; default 30 seconds. |
 | `CONFIRMATION_TTL_MINUTES` | Optional | Preview confirmation lifetime; default 10 minutes. |

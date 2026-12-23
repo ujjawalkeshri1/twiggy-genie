@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from app import agent
 
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -27,6 +28,16 @@ def tools(body):
 
 
 # ---------------------------------------------------------------- deterministic mode
+
+@pytest.mark.parametrize(("message", "deterministic"), [
+    ("order chicken biryani for two", True),
+    ("jain food gluten free", True),
+    ("make it two", True),
+    ("Surprise me", False),
+    ("Random recommend anything", False),
+])
+def test_hybrid_routing_contract(message, deterministic):
+    assert agent._requires_deterministic_compatibility(message) is deterministic
 
 def test_agent_picks_tools_and_confirms_before_ordering(live):
     with live.client(live.headers(diet="nonveg", city="Mumbai")) as c:
@@ -158,6 +169,16 @@ def test_random_recommendation_with_no_safe_dishes(live):
         assert body["suggestions"] == []
         assert "couldn't find" in body["message"].lower() or "can't find" in body["message"].lower()
         assert c.get("/api/cart").json()["items"] == [] and c.get("/api/orders").json() == []
+
+
+def test_make_it_two_without_context_asks_before_mutating(live):
+    with live.client(live.headers(diet="veg", city="Pune")) as c:
+        body = chat(c, "make it two")
+        assert body["flags"].get("needs_clarification") is True
+        assert "not sure" in body["message"].lower() or "which" in body["message"].lower()
+        assert not [t for t in tools(body) if t in {"add_to_cart", "preview_order", "place_order"}]
+        assert c.get("/api/cart").json()["items"] == []
+        assert c.get("/api/orders").json() == []
 
 
 def test_agent_refuses_allergen_requests_and_offers_safe_alternatives(live):

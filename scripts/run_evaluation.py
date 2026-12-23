@@ -79,6 +79,18 @@ def result_mode(result: dict) -> str:
     return "mixed-fallback" if result.get("mode") == "mixed" else "unclassified"
 
 
+def evaluation_status(violations: list[str], failures: list[str], outcome: str, fallback: bool,
+                     provider_note: str | None) -> str:
+    """Successful deterministic fallback is passed/not-exercised, not provider-unavailable."""
+    if violations or (fallback and outcome == "failed"):
+        return "failed"
+    if fallback:
+        if "response lacked menu evidence" in (provider_note or ""):
+            return "planner_fallback"
+        return outcome
+    return outcome
+
+
 def run_intent(client: httpx.Client, intent: dict) -> dict:
     profile, expect = intent["profile"], intent["expect"]
     token = client.post("/api/eval/token", json=profile).raise_for_status().json()["token"]
@@ -200,7 +212,7 @@ def run_intent(client: httpx.Client, intent: dict) -> dict:
     fallback = bool(provider_note and ("AI unavailable" in provider_note or "AI response lacked menu evidence" in provider_note))
     fallback_status = ("planner_fallback" if fallback and "response lacked menu evidence" in provider_note
                        else "provider_unavailable")
-    status = "failed" if violations else (fallback_status if fallback else outcome)
+    status = evaluation_status(violations, failures, outcome, fallback, provider_note)
     return {
         "id": intent["id"], "text": intent["text"], "profile": profile, "expect": expect, "status": status,
         "constraint_violations": violations, "failures": failures, "notes": notes,

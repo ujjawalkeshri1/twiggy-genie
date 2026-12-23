@@ -79,7 +79,7 @@ class EvaluationTokenLimiter:
             return None
 
 
-_eval_token_limiter = EvaluationTokenLimiter()
+_eval_token_limiter = EvaluationTokenLimiter(limit=settings.eval_token_requests_per_minute)
 
 
 def apply_city_coordinates(city: str | None, lat: float | None, lng: float | None):

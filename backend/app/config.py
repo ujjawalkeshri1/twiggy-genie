@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 720
     eval_token_enabled: bool = True
+    eval_token_requests_per_minute: int = Field(default=60, ge=1, le=10000)
 
     # Browser origins allowed to call the API. Comma separated, exact origins.
     cors_origins: str = (

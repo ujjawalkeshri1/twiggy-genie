@@ -19,5 +19,17 @@ services:
         value: "false"
       - key: LLM_API_KEY
         sync: false
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: LLM_MAX_RETRIES
+        value: "1"
+      - key: LLM_MAX_CONCURRENT_REQUESTS
+        value: "1"
+      - key: LLM_REQUESTS_PER_MINUTE
+        value: "6"
+      - key: LLM_TOKENS_PER_MINUTE
+        value: "0"
       - key: SIMULATOR_STEP_SECONDS
         value: "30"

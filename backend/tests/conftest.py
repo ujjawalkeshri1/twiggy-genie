@@ -19,6 +19,7 @@ _tmp = tempfile.mkdtemp(prefix="twiggy-tests-")
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/inprocess.db"
 os.environ["LLM_PROVIDER"] = "none"
 os.environ["JWT_SECRET"] = "test-secret-not-for-production"
+os.environ["EVAL_TOKEN_REQUESTS_PER_MINUTE"] = "1000"
 os.environ["DELIVERY_FEE"] = "35"  # tests exercise the fee-inclusive budget path (default is free delivery)
 sys.path.insert(0, str(BACKEND))
 
