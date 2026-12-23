@@ -11,7 +11,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { errorMessage } from "@/lib/api";
 import { useCart, useMeta } from "@/lib/queries";
@@ -36,10 +42,18 @@ export function CitySelect({ className }: { className?: string }) {
     <Select
       value={ready ? city : ""}
       onValueChange={(next) => {
-        setCity(next).catch((error: unknown) => toast.error("Couldn't change city", { description: errorMessage(error) }));
+        setCity(next).catch((error: unknown) =>
+          toast.error("Couldn't change city", { description: errorMessage(error) }),
+        );
       }}
     >
-      <SelectTrigger className={className ?? "h-9 w-auto gap-2 border-transparent bg-transparent px-2 shadow-none hover:bg-secondary"} aria-label="Delivery city">
+      <SelectTrigger
+        className={
+          className ??
+          "h-9 w-auto gap-2 border-transparent bg-transparent px-2 shadow-none hover:bg-secondary"
+        }
+        aria-label="Delivery city"
+      >
         <MapPin className="size-4 text-terracotta" />
         <SelectValue placeholder="City" />
       </SelectTrigger>
@@ -94,7 +108,11 @@ export function SiteHeader() {
                   {item.label}
                 </Link>
               ))}
-              <Link to="/account" onClick={() => setOpen(false)} className="border-b border-border py-3.5 font-display text-xl">
+              <Link
+                to="/account"
+                onClick={() => setOpen(false)}
+                className="border-b border-border py-3.5 font-display text-xl"
+              >
                 Account
               </Link>
             </nav>
@@ -107,7 +125,12 @@ export function SiteHeader() {
 
         <nav className="ml-8 hidden items-center gap-7 lg:flex" aria-label="Main">
           {NAV.map((item) => (
-            <Link key={item.to} to={item.to} activeOptions={{ exact: item.to === "/" }} className={navClass}>
+            <Link
+              key={item.to}
+              to={item.to}
+              activeOptions={{ exact: item.to === "/" }}
+              className={navClass}
+            >
               {item.label === "Ask Genie" ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Sparkles className="size-3.5 text-terracotta" />
@@ -124,7 +147,13 @@ export function SiteHeader() {
           <div className="hidden sm:block">
             <CitySelect />
           </div>
-          <Button asChild variant="ghost" size="icon" className="relative" aria-label={`Cart, ${count} items`}>
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="relative"
+            aria-label={`Cart, ${count} items`}
+          >
             <Link to="/cart">
               <ShoppingBag className="size-5" strokeWidth={1.75} />
               {count > 0 ? (
@@ -143,7 +172,9 @@ export function SiteHeader() {
                   <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                     {(profile?.name ?? "G").slice(0, 1).toUpperCase()}
                   </span>
-                  <span className="hidden max-w-28 truncate lg:inline">{profile?.name ?? "Account"}</span>
+                  <span className="hidden max-w-28 truncate lg:inline">
+                    {profile?.name ?? "Account"}
+                  </span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">

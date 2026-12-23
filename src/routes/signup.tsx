@@ -9,7 +9,13 @@ import { AuthShell } from "@/components/site/auth-shell";
 import { AllergenPicker, DietPicker, Field, PasswordInput } from "@/components/site/form-bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ApiError, errorMessage } from "@/lib/api";
 import { useMeta } from "@/lib/queries";
 import { safeRedirect } from "@/lib/redirect";
@@ -21,9 +27,16 @@ export const Route = createFileRoute("/signup")({
   head: () => ({
     meta: [
       { title: "Create your account — Twiggy Genie" },
-      { name: "description", content: "Tell Twiggy Genie your city, diet and allergies once, and every recommendation will fit." },
+      {
+        name: "description",
+        content:
+          "Tell Twiggy Genie your city, diet and allergies once, and every recommendation will fit.",
+      },
       { property: "og:title", content: "Create your account — Twiggy Genie" },
-      { property: "og:description", content: "Set your city, diet and allergies once, and every recommendation will fit." },
+      {
+        property: "og:description",
+        content: "Set your city, diet and allergies once, and every recommendation will fit.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -50,7 +63,10 @@ const schema = z.object({
   address: z.string().trim().max(300, "Address is too long"),
   diet: z.string().min(1),
   allergens: z.array(z.string()),
-  budget: z.string().trim().regex(/^\d{0,6}$/, "Enter a whole number of rupees"),
+  budget: z
+    .string()
+    .trim()
+    .regex(/^\d{0,6}$/, "Enter a whole number of rupees"),
 });
 type Values = z.infer<typeof schema>;
 
@@ -62,7 +78,16 @@ function SignupPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "", email: "", password: "", city, address: "", diet: "veg", allergens: [], budget: "" },
+    defaultValues: {
+      name: "",
+      email: "",
+      password: "",
+      city,
+      address: "",
+      diet: "veg",
+      allergens: [],
+      budget: "",
+    },
   });
   const { errors, isSubmitting } = form.formState;
   const password = form.watch("password");
@@ -86,10 +111,14 @@ function SignupPage() {
           ...(values.budget ? { budget: Number(values.budget) } : {}),
         },
       });
-      toast.success("Your account is ready", { description: "Recommendations now follow your diet and allergies." });
+      toast.success("Your account is ready", {
+        description: "Recommendations now follow your diet and allergies.",
+      });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        form.setError("email", { message: "An account with this email already exists. Try signing in." });
+        form.setError("email", {
+          message: "An account with this email already exists. Try signing in.",
+        });
       } else {
         setFormError(errorMessage(error));
       }
@@ -103,7 +132,11 @@ function SignupPage() {
       subtitle={
         <>
           Already have one?{" "}
-          <Link to="/login" search={redirect ? { redirect } : {}} className="font-medium text-primary underline underline-offset-4">
+          <Link
+            to="/login"
+            search={redirect ? { redirect } : {}}
+            className="font-medium text-primary underline underline-offset-4"
+          >
             Sign in
           </Link>
         </>
@@ -111,26 +144,54 @@ function SignupPage() {
     >
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {formError ? (
-          <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
+          >
             {formError}
           </p>
         ) : null}
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="name" label="Your name" error={errors.name?.message}>
-            <Input id="name" autoComplete="name" className="h-10" aria-invalid={Boolean(errors.name)} {...form.register("name")} />
+            <Input
+              id="name"
+              autoComplete="name"
+              className="h-10"
+              aria-invalid={Boolean(errors.name)}
+              {...form.register("name")}
+            />
           </Field>
           <Field id="email" label="Email" error={errors.email?.message}>
-            <Input id="email" type="email" autoComplete="email" className="h-10" aria-invalid={Boolean(errors.email)} {...form.register("email")} />
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              className="h-10"
+              aria-invalid={Boolean(errors.email)}
+              {...form.register("email")}
+            />
           </Field>
         </div>
         <Field id="password" label="Password" error={errors.password?.message}>
-          <PasswordInput id="password" autoComplete="new-password" aria-invalid={Boolean(errors.password)} {...form.register("password")} />
+          <PasswordInput
+            id="password"
+            autoComplete="new-password"
+            aria-invalid={Boolean(errors.password)}
+            {...form.register("password")}
+          />
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1" aria-label="Password requirements">
             {RULES.map((rule) => {
               const met = rule.test(password);
               return (
-                <li key={rule.label} className={cn("inline-flex items-center gap-1 text-xs", met ? "text-success" : "text-muted-foreground")}>
-                  <Check className={cn("size-3", met ? "opacity-100" : "opacity-30")} /> {rule.label}
+                <li
+                  key={rule.label}
+                  className={cn(
+                    "inline-flex items-center gap-1 text-xs",
+                    met ? "text-success" : "text-muted-foreground",
+                  )}
+                >
+                  <Check className={cn("size-3", met ? "opacity-100" : "opacity-30")} />{" "}
+                  {rule.label}
                 </li>
               );
             })}
@@ -139,7 +200,9 @@ function SignupPage() {
 
         <div className="border-t border-border pt-5">
           <p className="font-display text-xl">Your table</p>
-          <p className="mt-1 text-xs text-muted-foreground">These settings are enforced on every menu, cart and order. You can change them any time.</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            These settings are enforced on every menu, cart and order. You can change them any time.
+          </p>
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="city" label="City" error={errors.city?.message}>
@@ -162,17 +225,43 @@ function SignupPage() {
               )}
             />
           </Field>
-          <Field id="budget" label="Usual budget per order (₹)" error={errors.budget?.message} hint="Optional. Orders above it are blocked.">
-            <Input id="budget" inputMode="numeric" placeholder="e.g. 500" className="h-10" aria-invalid={Boolean(errors.budget)} {...form.register("budget")} />
+          <Field
+            id="budget"
+            label="Usual budget per order (₹)"
+            error={errors.budget?.message}
+            hint="Optional. Orders above it are blocked."
+          >
+            <Input
+              id="budget"
+              inputMode="numeric"
+              placeholder="e.g. 500"
+              className="h-10"
+              aria-invalid={Boolean(errors.budget)}
+              {...form.register("budget")}
+            />
           </Field>
         </div>
-        <Field id="address" label="Delivery address" error={errors.address?.message} hint="Optional. Delivery times are estimated from your city centre.">
-          <Input id="address" autoComplete="street-address" className="h-10" {...form.register("address")} />
+        <Field
+          id="address"
+          label="Delivery address"
+          error={errors.address?.message}
+          hint="Optional. Delivery times are estimated from your city centre."
+        >
+          <Input
+            id="address"
+            autoComplete="street-address"
+            className="h-10"
+            {...form.register("address")}
+          />
         </Field>
         <div>
           <p className="text-sm font-medium">Diet</p>
           <div className="mt-1.5">
-            <Controller control={form.control} name="diet" render={({ field }) => <DietPicker value={field.value} onChange={field.onChange} />} />
+            <Controller
+              control={form.control}
+              name="diet"
+              render={({ field }) => <DietPicker value={field.value} onChange={field.onChange} />}
+            />
           </div>
         </div>
         <div>
@@ -182,7 +271,11 @@ function SignupPage() {
               control={form.control}
               name="allergens"
               render={({ field }) => (
-                <AllergenPicker options={meta.data?.allergens ?? []} value={field.value} onChange={field.onChange} />
+                <AllergenPicker
+                  options={meta.data?.allergens ?? []}
+                  value={field.value}
+                  onChange={field.onChange}
+                />
               )}
             />
           </div>

@@ -7,7 +7,13 @@ import { CitySelect } from "@/components/site/header";
 import { EmptyState, ErrorState, PageHeader } from "@/components/site/states";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { DIET_LABEL } from "@/lib/format";
 import { useMeta, useRestaurants } from "@/lib/queries";
@@ -28,9 +34,15 @@ export const Route = createFileRoute("/restaurants/")({
   head: () => ({
     meta: [
       { title: "Restaurants near you — Twiggy Genie" },
-      { name: "description", content: "Browse restaurants by city, cuisine, diet, rating, price and delivery time." },
+      {
+        name: "description",
+        content: "Browse restaurants by city, cuisine, diet, rating, price and delivery time.",
+      },
       { property: "og:title", content: "Restaurants near you — Twiggy Genie" },
-      { property: "og:description", content: "Browse restaurants by city, cuisine, diet, rating, price and delivery time." },
+      {
+        property: "og:description",
+        content: "Browse restaurants by city, cuisine, diet, rating, price and delivery time.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -53,7 +65,11 @@ function RestaurantsPage() {
     const handle = setTimeout(() => {
       const next = text.trim();
       if (next !== (search.q ?? "")) {
-        void navigate({ to: ".", search: (prev) => ({ ...prev, q: next || undefined }), replace: true });
+        void navigate({
+          to: ".",
+          search: (prev) => ({ ...prev, q: next || undefined }),
+          replace: true,
+        });
       }
     }, 300);
     return () => clearTimeout(handle);
@@ -72,7 +88,14 @@ function RestaurantsPage() {
 
   const set = (patch: Partial<z.infer<typeof searchSchema>>) =>
     void navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true });
-  const activeCount = [search.cuisine, search.diet, search.open, search.rating, search.eta, search.price].filter(Boolean).length;
+  const activeCount = [
+    search.cuisine,
+    search.diet,
+    search.open,
+    search.rating,
+    search.eta,
+    search.price,
+  ].filter(Boolean).length;
   const clear = () => {
     setText("");
     void navigate({ to: ".", search: {}, replace: true });
@@ -102,7 +125,12 @@ function RestaurantsPage() {
                 className="min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground/80"
               />
               {text ? (
-                <button type="button" onClick={() => setText("")} aria-label="Clear search" className="text-muted-foreground hover:text-foreground">
+                <button
+                  type="button"
+                  onClick={() => setText("")}
+                  aria-label="Clear search"
+                  className="text-muted-foreground hover:text-foreground"
+                >
                   <X className="size-4" />
                 </button>
               ) : null}
@@ -111,21 +139,68 @@ function RestaurantsPage() {
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 md:grid-cols-5">
-            <FilterSelect label="Cuisine" value={search.cuisine ?? ANY} onChange={(v) => set({ cuisine: v === ANY ? undefined : v })}
-              options={[[ANY, "All cuisines"], ...(meta.data?.cuisines ?? []).map((c): [string, string] => [c.name, c.name])]} />
-            <FilterSelect label="Diet" value={search.diet ?? ANY} onChange={(v) => set({ diet: v === ANY ? undefined : v })}
-              options={[[ANY, "Any diet"], ["veg", "Vegetarian"], ["jain", "Jain-friendly"], ["eggetarian", "Eggetarian"]]} />
-            <FilterSelect label="Rating" value={search.rating ? String(search.rating) : ANY} onChange={(v) => set({ rating: v === ANY ? undefined : Number(v) })}
-              options={[[ANY, "Any rating"], ["4.5", "4.5 and above"], ["4", "4.0 and above"], ["3.5", "3.5 and above"]]} />
-            <FilterSelect label="Delivery time" value={search.eta ? String(search.eta) : ANY} onChange={(v) => set({ eta: v === ANY ? undefined : Number(v) })}
-              options={[[ANY, "Any time"], ["20", "Within 20 min"], ["30", "Within 30 min"], ["45", "Within 45 min"]]} />
-            <FilterSelect label="Dish price" value={search.price ? String(search.price) : ANY} onChange={(v) => set({ price: v === ANY ? undefined : Number(v) })}
-              options={[[ANY, "Any price"], ["150", "Under ₹150"], ["200", "Under ₹200"], ["300", "Under ₹300"]]} />
+            <FilterSelect
+              label="Cuisine"
+              value={search.cuisine ?? ANY}
+              onChange={(v) => set({ cuisine: v === ANY ? undefined : v })}
+              options={[
+                [ANY, "All cuisines"],
+                ...(meta.data?.cuisines ?? []).map((c): [string, string] => [c.name, c.name]),
+              ]}
+            />
+            <FilterSelect
+              label="Diet"
+              value={search.diet ?? ANY}
+              onChange={(v) => set({ diet: v === ANY ? undefined : v })}
+              options={[
+                [ANY, "Any diet"],
+                ["veg", "Vegetarian"],
+                ["jain", "Jain-friendly"],
+                ["eggetarian", "Eggetarian"],
+              ]}
+            />
+            <FilterSelect
+              label="Rating"
+              value={search.rating ? String(search.rating) : ANY}
+              onChange={(v) => set({ rating: v === ANY ? undefined : Number(v) })}
+              options={[
+                [ANY, "Any rating"],
+                ["4.5", "4.5 and above"],
+                ["4", "4.0 and above"],
+                ["3.5", "3.5 and above"],
+              ]}
+            />
+            <FilterSelect
+              label="Delivery time"
+              value={search.eta ? String(search.eta) : ANY}
+              onChange={(v) => set({ eta: v === ANY ? undefined : Number(v) })}
+              options={[
+                [ANY, "Any time"],
+                ["20", "Within 20 min"],
+                ["30", "Within 30 min"],
+                ["45", "Within 45 min"],
+              ]}
+            />
+            <FilterSelect
+              label="Dish price"
+              value={search.price ? String(search.price) : ANY}
+              onChange={(v) => set({ price: v === ANY ? undefined : Number(v) })}
+              options={[
+                [ANY, "Any price"],
+                ["150", "Under ₹150"],
+                ["200", "Under ₹200"],
+                ["300", "Under ₹300"],
+              ]}
+            />
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <Switch id="open-only" checked={Boolean(search.open)} onCheckedChange={(checked) => set({ open: checked ? true : undefined })} />
+              <Switch
+                id="open-only"
+                checked={Boolean(search.open)}
+                onCheckedChange={(checked) => set({ open: checked ? true : undefined })}
+              />
               <Label htmlFor="open-only" className="text-sm font-normal">
                 Open now only
               </Label>
@@ -159,11 +234,18 @@ function RestaurantsPage() {
             ))}
           </div>
         ) : restaurants.data.length === 0 ? (
-          <EmptyState icon={UtensilsCrossed} title="No restaurants match" action={<Button onClick={clear}>Clear filters</Button>}>
-            Nothing in {city} fits those filters{profile ? " and your profile" : ""}. Try widening the delivery time or price, or pick another city.
+          <EmptyState
+            icon={UtensilsCrossed}
+            title="No restaurants match"
+            action={<Button onClick={clear}>Clear filters</Button>}
+          >
+            Nothing in {city} fits those filters{profile ? " and your profile" : ""}. Try widening
+            the delivery time or price, or pick another city.
           </EmptyState>
         ) : (
-          <div className={`mt-5 grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 ${restaurants.isPlaceholderData ? "opacity-60" : ""} transition-opacity`}>
+          <div
+            className={`mt-5 grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 ${restaurants.isPlaceholderData ? "opacity-60" : ""} transition-opacity`}
+          >
             {restaurants.data.map((restaurant, index) => (
               <RestaurantCard key={restaurant.id} restaurant={restaurant} priority={index < 3} />
             ))}

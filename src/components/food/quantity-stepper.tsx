@@ -19,7 +19,12 @@ export function QuantityStepper({
   const button =
     "flex size-8 items-center justify-center text-primary transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40";
   return (
-    <div className={cn("inline-flex items-center rounded-md border border-primary/30 bg-card", className)}>
+    <div
+      className={cn(
+        "inline-flex items-center rounded-md border border-primary/30 bg-card",
+        className,
+      )}
+    >
       <button
         type="button"
         className={cn(button, "rounded-l-md")}
@@ -29,7 +34,11 @@ export function QuantityStepper({
       >
         <Minus className="size-3.5" />
       </button>
-      <span className="w-8 text-center text-sm font-semibold tabular-nums" aria-live="polite" aria-label={`Quantity of ${label}`}>
+      <span
+        className="w-8 text-center text-sm font-semibold tabular-nums"
+        aria-live="polite"
+        aria-label={`Quantity of ${label}`}
+      >
         {quantity}
       </span>
       <button

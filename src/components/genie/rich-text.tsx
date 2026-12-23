@@ -5,9 +5,20 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g);
   return parts.map((part, index) => {
     const key = `${keyPrefix}-${index}`;
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <strong key={key} className="font-semibold">{part.slice(2, -2)}</strong>;
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) return <code key={key} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.8em]">{part.slice(1, -1)}</code>;
-    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) return <em key={key}>{part.slice(1, -1)}</em>;
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4)
+      return (
+        <strong key={key} className="font-semibold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2)
+      return (
+        <code key={key} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.8em]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2)
+      return <em key={key}>{part.slice(1, -1)}</em>;
     return <Fragment key={key}>{part}</Fragment>;
   });
 }
@@ -38,7 +49,12 @@ export function RichText({ text }: { text: string }) {
       return;
     }
     flush(String(index));
-    if (line.trim()) blocks.push(<p key={`p-${index}`} className="my-1.5 first:mt-0 last:mb-0">{inline(line, `p-${index}`)}</p>);
+    if (line.trim())
+      blocks.push(
+        <p key={`p-${index}`} className="my-1.5 first:mt-0 last:mb-0">
+          {inline(line, `p-${index}`)}
+        </p>,
+      );
   });
   flush("end");
   return <div className="text-[0.95rem] leading-relaxed">{blocks}</div>;

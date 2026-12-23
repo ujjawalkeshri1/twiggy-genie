@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
 import { AUTH_IMAGE } from "@/lib/images";
 
-export function AuthShell({ eyebrow, title, subtitle, children }: { eyebrow: string; title: string; subtitle: ReactNode; children: ReactNode }) {
+export function AuthShell({
+  eyebrow,
+  title,
+  subtitle,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  subtitle: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="container-page py-10 md:py-14">
       <div className="mx-auto grid max-w-5xl overflow-hidden rounded-lg border border-border bg-card shadow-card md:grid-cols-[1fr_0.85fr]">
@@ -17,7 +27,9 @@ export function AuthShell({ eyebrow, title, subtitle, children }: { eyebrow: str
             <p className="font-display text-2xl italic leading-snug text-forest-deep-foreground">
               “Order something spicy under ₹300, no peanuts.”
             </p>
-            <p className="mt-2 text-sm text-forest-deep-foreground/75">Genie remembers your diet and allergies, so you never have to repeat them.</p>
+            <p className="mt-2 text-sm text-forest-deep-foreground/75">
+              Genie remembers your diet and allergies, so you never have to repeat them.
+            </p>
           </div>
         </div>
       </div>

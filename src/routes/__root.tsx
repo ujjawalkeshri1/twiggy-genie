@@ -89,13 +89,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Twiggy Genie — discover, choose and order food" },
       {
         name: "description",
-        content: "Your intelligent companion for discovering, choosing and ordering food in six Indian cities.",
+        content:
+          "Your intelligent companion for discovering, choosing and ordering food in six Indian cities.",
       },
       { name: "author", content: "Twiggy Genie" },
       { property: "og:title", content: "Twiggy Genie — discover, choose and order food" },
       {
         property: "og:description",
-        content: "Your intelligent companion for discovering, choosing and ordering food in six Indian cities.",
+        content:
+          "Your intelligent companion for discovering, choosing and ordering food in six Indian cities.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -27,9 +27,15 @@ export const Route = createFileRoute("/cart")({
   head: () => ({
     meta: [
       { title: "Your cart — Twiggy Genie" },
-      { name: "description", content: "Review the dishes in your cart, adjust quantities and continue to checkout." },
+      {
+        name: "description",
+        content: "Review the dishes in your cart, adjust quantities and continue to checkout.",
+      },
       { property: "og:title", content: "Your cart — Twiggy Genie" },
-      { property: "og:description", content: "Review your dishes, adjust quantities and continue to checkout." },
+      {
+        property: "og:description",
+        content: "Review your dishes, adjust quantities and continue to checkout.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -52,7 +58,8 @@ function CartPage() {
   if (!isAuthenticated) {
     return (
       <SignInPrompt title="Sign in to see your cart" redirect="/cart">
-        Your cart is saved to your account, along with the diet, allergy and budget settings that keep it safe.
+        Your cart is saved to your account, along with the diet, allergy and budget settings that
+        keep it safe.
       </SignInPrompt>
     );
   }
@@ -87,12 +94,17 @@ function CartPage() {
         title="Your cart is empty"
         action={
           <>
-            <Button asChild><Link to="/restaurants">Browse restaurants</Link></Button>
-            <Button asChild variant="outline"><Link to="/genie">Ask Genie</Link></Button>
+            <Button asChild>
+              <Link to="/restaurants">Browse restaurants</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/genie">Ask Genie</Link>
+            </Button>
           </>
         }
       >
-        Add a few dishes from a restaurant, or tell Genie what you feel like and it will fill your cart for you.
+        Add a few dishes from a restaurant, or tell Genie what you feel like and it will fill your
+        cart for you.
       </EmptyState>
     );
   }
@@ -112,21 +124,31 @@ function CartPage() {
           <ul className="divide-y divide-border border-y border-border">
             {data.items.map((item) => (
               <li key={item.dish_id} className="flex gap-4 py-5" data-testid="cart-item">
-                <img src={dishImage(item.dish_name)} alt="" className="size-20 shrink-0 rounded-lg object-cover sm:size-24" />
+                <img
+                  src={dishImage(item.dish_name)}
+                  alt=""
+                  className="size-20 shrink-0 rounded-lg object-cover sm:size-24"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start gap-2">
                     <DietMark type={item.veg_type} className="mt-1" />
-                    <h2 className="min-w-0 flex-1 font-sans text-base font-semibold tracking-normal">{item.dish_name}</h2>
+                    <h2 className="min-w-0 flex-1 font-sans text-base font-semibold tracking-normal">
+                      {item.dish_name}
+                    </h2>
                     <p className="shrink-0 font-display text-lg">{rupees(item.line_total)}</p>
                   </div>
                   <p className="mt-0.5 text-sm text-muted-foreground">
                     {item.restaurant_name} · {rupees(item.unit_price)} each
                   </p>
                   {item.allergens.length ? (
-                    <p className="mt-1 text-xs text-muted-foreground">Contains: {item.allergens.map(allergenLabel).join(", ")}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Contains: {item.allergens.map(allergenLabel).join(", ")}
+                    </p>
                   ) : null}
                   {item.blocked_reason ? (
-                    <p className="mt-1.5 text-xs font-medium text-destructive">{item.blocked_reason}. Remove it to continue.</p>
+                    <p className="mt-1.5 text-xs font-medium text-destructive">
+                      {item.blocked_reason}. Remove it to continue.
+                    </p>
                   ) : null}
                   <div className="mt-3 flex items-center gap-3">
                     <QuantityStepper
@@ -153,29 +175,51 @@ function CartPage() {
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             {data.restaurant_id ? (
               <Button asChild variant="outline">
-                <Link to="/restaurants/$restaurantId" params={{ restaurantId: data.restaurant_id }}>Continue shopping</Link>
+                <Link to="/restaurants/$restaurantId" params={{ restaurantId: data.restaurant_id }}>
+                  Continue shopping
+                </Link>
               </Button>
-            ) : <span />}
+            ) : (
+              <span />
+            )}
             <Button
               variant="ghost"
               size="sm"
               className="text-muted-foreground"
               disabled={clear.isPending}
-              onClick={() => clear.mutate(undefined, { onSuccess: () => toast.success("Cart emptied"), onError: (e) => toast.error(errorMessage(e)) })}
+              onClick={() =>
+                clear.mutate(undefined, {
+                  onSuccess: () => toast.success("Cart emptied"),
+                  onError: (e) => toast.error(errorMessage(e)),
+                })
+              }
             >
               Empty cart
             </Button>
           </div>
         </section>
 
-        <aside className="h-fit rounded-lg border border-border bg-card p-6 shadow-card lg:sticky lg:top-24" aria-label="Order summary">
+        <aside
+          className="h-fit rounded-lg border border-border bg-card p-6 shadow-card lg:sticky lg:top-24"
+          aria-label="Order summary"
+        >
           <h2 className="text-2xl">Summary</h2>
           <dl className="mt-5 space-y-3 text-sm">
-            <div className="flex justify-between"><dt className="text-muted-foreground">Subtotal</dt><dd className="tabular-nums">{rupees(data.subtotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted-foreground">Delivery</dt><dd className="tabular-nums">{data.delivery_fee > 0 ? rupees(data.delivery_fee) : "Free"}</dd></div>
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">Subtotal</dt>
+              <dd className="tabular-nums">{rupees(data.subtotal)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">Delivery</dt>
+              <dd className="tabular-nums">
+                {data.delivery_fee > 0 ? rupees(data.delivery_fee) : "Free"}
+              </dd>
+            </div>
             <div className="flex items-baseline justify-between border-t border-border pt-3">
               <dt className="font-semibold">Total</dt>
-              <dd className="font-display text-2xl tabular-nums" data-testid="cart-total">{rupees(data.total)}</dd>
+              <dd className="font-display text-2xl tabular-nums" data-testid="cart-total">
+                {rupees(data.total)}
+              </dd>
             </div>
           </dl>
 
@@ -183,18 +227,36 @@ function CartPage() {
             <div className="mt-5 rounded-md bg-secondary p-3.5">
               <div className="flex justify-between text-xs">
                 <span className="font-medium">Your budget</span>
-                <span className="tabular-nums text-muted-foreground">{rupees(data.total)} of {rupees(data.budget)}</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {rupees(data.total)} of {rupees(data.budget)}
+                </span>
               </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border" role="progressbar" aria-valuenow={budgetShare} aria-valuemin={0} aria-valuemax={100} aria-label="Budget used">
-                <div className={`h-full rounded-full ${data.over_budget ? "bg-destructive" : "bg-primary"}`} style={{ width: `${budgetShare}%` }} />
+              <div
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-border"
+                role="progressbar"
+                aria-valuenow={budgetShare}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Budget used"
+              >
+                <div
+                  className={`h-full rounded-full ${data.over_budget ? "bg-destructive" : "bg-primary"}`}
+                  style={{ width: `${budgetShare}%` }}
+                />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {data.over_budget ? "This cart is over your budget. Remove something or raise the budget in your profile." : `${rupees(data.budget - data.total)} left within your budget.`}
+                {data.over_budget
+                  ? "This cart is over your budget. Remove something or raise the budget in your profile."
+                  : `${rupees(data.budget - data.total)} left within your budget.`}
               </p>
             </div>
           ) : (
             <p className="mt-5 text-xs text-muted-foreground">
-              No budget set. <Link to="/account" className="font-medium text-primary underline underline-offset-4">Add one in your profile</Link> to cap your orders.
+              No budget set.{" "}
+              <Link to="/account" className="font-medium text-primary underline underline-offset-4">
+                Add one in your profile
+              </Link>{" "}
+              to cap your orders.
             </p>
           )}
 
@@ -204,27 +266,57 @@ function CartPage() {
               Orders above {rupees(threshold)} need one extra confirmation before review.
             </p>
           ) : null}
-          {closed ? <p className="mt-4 text-xs font-medium text-destructive">This restaurant is closed and can't take orders right now.</p> : null}
-          {error ? <p role="alert" className="mt-4 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
+          {closed ? (
+            <p className="mt-4 text-xs font-medium text-destructive">
+              This restaurant is closed and can't take orders right now.
+            </p>
+          ) : null}
+          {error ? (
+            <p
+              role="alert"
+              className="mt-4 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+            >
+              {error}
+            </p>
+          ) : null}
 
-          <Button className="mt-5 h-11 w-full" onClick={() => review(false)} disabled={preview.isPending || cannotCheckout}>
-            {preview.isPending ? <><Loader2 className="size-4 animate-spin" /> Preparing your order</> : <>Preview order <ArrowRight className="size-4" /></>}
+          <Button
+            className="mt-5 h-11 w-full"
+            onClick={() => review(false)}
+            disabled={preview.isPending || cannotCheckout}
+          >
+            {preview.isPending ? (
+              <>
+                <Loader2 className="size-4 animate-spin" /> Preparing your order
+              </>
+            ) : (
+              <>
+                Preview order <ArrowRight className="size-4" />
+              </>
+            )}
           </Button>
-          <p className="mt-3 text-center text-xs text-muted-foreground">Nothing is ordered until you confirm on the next step.</p>
+          <p className="mt-3 text-center text-xs text-muted-foreground">
+            Nothing is ordered until you confirm on the next step.
+          </p>
         </aside>
       </div>
 
       <AlertDialog open={confirmLarge} onOpenChange={setConfirmLarge}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-display text-2xl">This is a large order</AlertDialogTitle>
+            <AlertDialogTitle className="font-display text-2xl">
+              This is a large order
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Your total is {rupees(data.total)}, which is above {rupees(threshold)}. Please confirm that you want to continue with an order of this size.
+              Your total is {rupees(data.total)}, which is above {rupees(threshold)}. Please confirm
+              that you want to continue with an order of this size.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Go back</AlertDialogCancel>
-            <AlertDialogAction onClick={() => review(true)}>Yes, continue with {rupees(data.total)}</AlertDialogAction>
+            <AlertDialogAction onClick={() => review(true)}>
+              Yes, continue with {rupees(data.total)}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -238,7 +330,9 @@ function CartSkeleton() {
       <div className="h-10 w-56 animate-pulse rounded bg-muted" />
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-4">
-          {[0, 1].map((i) => <div key={i} className="h-28 animate-pulse rounded-lg bg-muted" />)}
+          {[0, 1].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-lg bg-muted" />
+          ))}
         </div>
         <div className="h-72 animate-pulse rounded-lg bg-muted" />
       </div>

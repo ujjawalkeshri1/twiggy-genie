@@ -19,19 +19,34 @@ export function EmptyState({
   className?: string | undefined;
 }) {
   return (
-    <div className={cn("mx-auto flex max-w-md flex-col items-center px-6 py-16 text-center animate-fade", className)}>
+    <div
+      className={cn(
+        "mx-auto flex max-w-md flex-col items-center px-6 py-16 text-center animate-fade",
+        className,
+      )}
+    >
       <span className="flex size-14 items-center justify-center rounded-full border border-border bg-card text-primary">
         <Icon className="size-6" strokeWidth={1.5} />
       </span>
       <h2 className="mt-5 text-2xl">{title}</h2>
-      {children ? <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{children}</p> : null}
+      {children ? (
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{children}</p>
+      ) : null}
       {action ? <div className="mt-6 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
   );
 }
 
 /** Shown when a request failed. Distinguishes "server unreachable" from other errors. */
-export function ErrorState({ error, onRetry, className }: { error: unknown; onRetry?: () => void; className?: string }) {
+export function ErrorState({
+  error,
+  onRetry,
+  className,
+}: {
+  error: unknown;
+  onRetry?: () => void;
+  className?: string;
+}) {
   const unreachable = error instanceof ApiError && error.unreachable;
   return (
     <EmptyState
@@ -62,7 +77,15 @@ export function ErrorState({ error, onRetry, className }: { error: unknown; onRe
   );
 }
 
-export function SignInPrompt({ title, children, redirect }: { title: string; children: ReactNode; redirect: string }) {
+export function SignInPrompt({
+  title,
+  children,
+  redirect,
+}: {
+  title: string;
+  children: ReactNode;
+  redirect: string;
+}) {
   return (
     <div className="container-page">
       <div className="mx-auto my-16 max-w-lg rounded-lg border border-border bg-card p-10 text-center shadow-card">
@@ -86,13 +109,25 @@ export function SignInPrompt({ title, children, redirect }: { title: string; chi
   );
 }
 
-export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
+export function PageHeader({
+  eyebrow,
+  title,
+  children,
+}: {
+  eyebrow?: string;
+  title: string;
+  children?: ReactNode;
+}) {
   return (
     <header className="border-b border-border bg-card/60">
       <div className="container-page py-9 md:py-11">
         {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
         <h1 className="mt-2 text-3xl md:text-[2.6rem] md:leading-[1.1]">{title}</h1>
-        {children ? <div className="mt-3 max-w-2xl text-[0.95rem] leading-relaxed text-muted-foreground">{children}</div> : null}
+        {children ? (
+          <div className="mt-3 max-w-2xl text-[0.95rem] leading-relaxed text-muted-foreground">
+            {children}
+          </div>
+        ) : null}
       </div>
     </header>
   );

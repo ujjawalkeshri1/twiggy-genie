@@ -2,8 +2,15 @@
 import sqlite3
 import time
 import uuid
+from datetime import datetime, timedelta
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm.attributes import set_committed_value
+
+from app import services
+from app.models import Order
 
 
 def menu_by_id(c, restaurant_id="R001"):
@@ -270,6 +277,45 @@ def test_lifecycle_tracking_cancellation_and_isolation(live):
         assert [t["status"] for t in status["transitions"]] == ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
         assert ca.post(f"/api/orders/{oid}/cancel").status_code == 409, "delivered orders cannot be cancelled"
         assert ca.get(f"/api/orders/{second['order_id']}").json()["status"] == "CANCELLED", "cancelled orders stay cancelled"
+
+
+def test_advance_order_does_not_repeat_transition_from_stale_session(live, monkeypatch):
+    with live.client(live.headers(diet="veg")) as client:
+        order_id = place(client)["order_id"]
+
+    base = datetime(2030, 1, 1)
+    with sqlite3.connect(live.db_path) as db:
+        db.execute(
+            "UPDATE order_transitions SET created_at = ? WHERE order_id = ? AND status = 'PLACED'",
+            (base.isoformat(sep=" "), order_id),
+        )
+
+    engine = create_engine(f"sqlite:///{live.db_path}", connect_args={"check_same_thread": False})
+    session_factory = sessionmaker(bind=engine)
+    first, stale = session_factory(), session_factory()
+    try:
+        current_order = first.get(Order, order_id)
+        stale_order = stale.get(Order, order_id)
+        stale.rollback()
+        monkeypatch.setattr(services.settings, "simulator_step_seconds", 1)
+        monkeypatch.setattr(services, "utcnow", lambda: base + timedelta(seconds=1))
+        assert services.advance_order(first, current_order)
+
+        stale.refresh(stale_order)
+        set_committed_value(stale_order, "status", "PLACED")
+        monkeypatch.setattr(services, "utcnow", lambda: base + timedelta(seconds=2))
+        services.advance_order(stale, stale_order)
+
+        with sqlite3.connect(live.db_path) as db:
+            transitions = db.execute(
+                "SELECT status FROM order_transitions WHERE order_id = ? ORDER BY created_at, id",
+                (order_id,),
+            ).fetchall()
+        assert [row[0] for row in transitions] == ["PLACED", "ACCEPTED"]
+    finally:
+        first.close()
+        stale.close()
+        engine.dispose()
 
 
 def test_cors_allows_lovable_and_local_origins_only(live):

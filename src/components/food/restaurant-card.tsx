@@ -6,7 +6,13 @@ import { restaurantImage } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import { OpenBadge, Rating } from "./marks";
 
-export function RestaurantCard({ restaurant, priority = false }: { restaurant: Restaurant; priority?: boolean }) {
+export function RestaurantCard({
+  restaurant,
+  priority = false,
+}: {
+  restaurant: Restaurant;
+  priority?: boolean;
+}) {
   return (
     <Link
       to="/restaurants/$restaurantId"
@@ -36,7 +42,9 @@ export function RestaurantCard({ restaurant, priority = false }: { restaurant: R
       </div>
       <div className="pt-3.5">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="truncate text-xl leading-snug group-hover:text-primary">{restaurant.name}</h3>
+          <h3 className="truncate text-xl leading-snug group-hover:text-primary">
+            {restaurant.name}
+          </h3>
           <Rating value={restaurant.rating} className="mt-1 shrink-0" />
         </div>
         <p className="mt-0.5 truncate text-sm text-muted-foreground">

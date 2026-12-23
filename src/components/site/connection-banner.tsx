@@ -13,8 +13,14 @@ export function ConnectionBanner() {
         <div className="container-page flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
           <CloudOff className="size-4 shrink-0" />
           <span className="font-medium">The Twiggy server is not reachable.</span>
-          <span className="text-accent-foreground/80">Restaurants, menus and orders are unavailable until it is back.</span>
-          <button type="button" onClick={() => void health.refetch()} className="ml-auto font-medium underline underline-offset-4">
+          <span className="text-accent-foreground/80">
+            Restaurants, menus and orders are unavailable until it is back.
+          </span>
+          <button
+            type="button"
+            onClick={() => void health.refetch()}
+            className="ml-auto font-medium underline underline-offset-4"
+          >
             Retry
           </button>
           <Link to="/connection" className="font-medium underline underline-offset-4">

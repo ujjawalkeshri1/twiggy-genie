@@ -1,5 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { z } from "zod";
 import {
   ApiError,
@@ -58,7 +66,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setToken(null);
       setTokenState(null);
       setExpired(reason === "expired");
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "meta" && q.queryKey[0] !== "health" });
+      queryClient.removeQueries({
+        predicate: (q) => q.queryKey[0] !== "meta" && q.queryKey[0] !== "health",
+      });
     },
     [queryClient],
   );
@@ -109,7 +119,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setToken(value);
       setTokenState(value);
       setExpired(false);
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "meta" && q.queryKey[0] !== "health" });
+      queryClient.removeQueries({
+        predicate: (q) => q.queryKey[0] !== "meta" && q.queryKey[0] !== "health",
+      });
     },
     [queryClient],
   );
@@ -159,7 +171,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         auth: "required",
       });
       queryClient.setQueryData(["profile", token], updated);
-      await queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "profile" && q.queryKey[0] !== "meta" });
+      await queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey[0] !== "profile" && q.queryKey[0] !== "meta",
+      });
     },
     [token, queryClient],
   );

@@ -23,7 +23,8 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "Twiggy Genie — discover, choose and order food" },
       {
         property: "og:description",
-        content: "An AI food companion for six Indian cities: discovery, menus, cart and ordering in one conversation.",
+        content:
+          "An AI food companion for six Indian cities: discovery, menus, cart and ordering in one conversation.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -48,7 +49,8 @@ function Home() {
   const restaurants = useRestaurants({ city, is_open: true });
   const dishes = useDishes({ city, limit: 8 });
 
-  const askGenie = (text: string) => void navigate({ to: "/genie", search: text.trim() ? { ask: text.trim() } : {} });
+  const askGenie = (text: string) =>
+    void navigate({ to: "/genie", search: text.trim() ? { ask: text.trim() } : {} });
   const onAsk = (event: FormEvent) => {
     event.preventDefault();
     askGenie(ask);
@@ -69,14 +71,19 @@ function Home() {
           <div className="min-w-0 animate-rise">
             <p className="eyebrow">Food delivery, with a companion</p>
             <h1 className="mt-4 text-[2.6rem] leading-[1.04] sm:text-5xl lg:text-[3.6rem]">
-              Say what you’re craving. <span className="italic text-primary">Genie handles the rest.</span>
+              Say what you’re craving.{" "}
+              <span className="italic text-primary">Genie handles the rest.</span>
             </h1>
             <p className="mt-5 max-w-xl text-[1.05rem] leading-relaxed text-muted-foreground">
-              Twiggy Genie is your intelligent companion for discovering, choosing and ordering food. It respects your
-              diet, allergies and budget, and never places an order until you confirm.
+              Twiggy Genie is your intelligent companion for discovering, choosing and ordering
+              food. It respects your diet, allergies and budget, and never places an order until you
+              confirm.
             </p>
 
-            <form onSubmit={onAsk} className="mt-7 rounded-lg border border-border bg-card p-2 shadow-card">
+            <form
+              onSubmit={onAsk}
+              className="mt-7 rounded-lg border border-border bg-card p-2 shadow-card"
+            >
               <label htmlFor="ask-genie" className="sr-only">
                 Ask Genie for a recommendation
               </label>
@@ -108,7 +115,10 @@ function Home() {
             </div>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <form onSubmit={onSearch} className="flex h-10 shrink-0 items-center gap-2 rounded-md border border-input bg-background px-3 sm:flex-1">
+              <form
+                onSubmit={onSearch}
+                className="flex h-10 shrink-0 items-center gap-2 rounded-md border border-input bg-background px-3 sm:flex-1"
+              >
                 <Search className="size-4 text-muted-foreground" />
                 <label htmlFor="home-search" className="sr-only">
                   Search restaurants or cuisines
@@ -127,7 +137,12 @@ function Home() {
 
           <div className="relative min-w-0 animate-fade">
             <div className="aspect-[4/3] overflow-hidden rounded-lg bg-muted lg:aspect-[5/5.2]">
-              <img src={HERO_IMAGE} alt="A shared Indian dinner table with biryani, dosa and curries" fetchPriority="high" className="size-full object-cover" />
+              <img
+                src={HERO_IMAGE}
+                alt="A shared Indian dinner table with biryani, dosa and curries"
+                fetchPriority="high"
+                className="size-full object-cover"
+              />
             </div>
             <div className="absolute -bottom-5 left-4 right-4 rounded-lg border border-border bg-card p-4 shadow-card sm:left-auto sm:right-6 sm:w-72">
               <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-terracotta">
@@ -177,7 +192,10 @@ function Home() {
               What are you in the mood for?
             </h2>
           </div>
-          <Link to="/restaurants" className="hidden items-center gap-1 text-sm font-medium text-primary hover:underline sm:inline-flex">
+          <Link
+            to="/restaurants"
+            className="hidden items-center gap-1 text-sm font-medium text-primary hover:underline sm:inline-flex"
+          >
             All restaurants <ArrowRight className="size-4" />
           </Link>
         </div>
@@ -200,8 +218,12 @@ function Home() {
                     className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                   />
                   <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-forest-deep/85 to-transparent px-4 pb-3 pt-10">
-                    <span className="block font-display text-xl text-forest-deep-foreground">{cuisine.name}</span>
-                    <span className="text-xs text-forest-deep-foreground/75">{cuisine.restaurants} restaurants</span>
+                    <span className="block font-display text-xl text-forest-deep-foreground">
+                      {cuisine.name}
+                    </span>
+                    <span className="text-xs text-forest-deep-foreground/75">
+                      {cuisine.restaurants} restaurants
+                    </span>
                   </span>
                 </Link>
               ) : (
@@ -221,21 +243,32 @@ function Home() {
               {personal ? "Top rated kitchens that suit you" : "Top rated and open now"}
             </h2>
           </div>
-          <Link to="/restaurants" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline">
+          <Link
+            to="/restaurants"
+            className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline"
+          >
             See all <ArrowRight className="size-4" />
           </Link>
         </div>
         {restaurants.isError ? (
-          <ErrorState error={restaurants.error} onRetry={() => void restaurants.refetch()} className="py-10" />
+          <ErrorState
+            error={restaurants.error}
+            onRetry={() => void restaurants.refetch()}
+            className="py-10"
+          />
         ) : (
           <div className="mt-6 grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
             {restaurants.isPending
               ? Array.from({ length: 6 }, (_, i) => <RestaurantCardSkeleton key={i} />)
-              : top.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} />)}
+              : top.map((restaurant) => (
+                  <RestaurantCard key={restaurant.id} restaurant={restaurant} />
+                ))}
           </div>
         )}
         {restaurants.isSuccess && top.length === 0 ? (
-          <p className="mt-6 text-sm text-muted-foreground">No open restaurants in {city} match your profile right now.</p>
+          <p className="mt-6 text-sm text-muted-foreground">
+            No open restaurants in {city} match your profile right now.
+          </p>
         ) : null}
       </section>
 
@@ -243,13 +276,18 @@ function Home() {
       <section className="container-page pt-16" aria-labelledby="dishes-heading">
         <p className="eyebrow">{personal ? "Chosen for you" : "Recommended dishes"}</p>
         <h2 id="dishes-heading" className="mt-2 text-3xl">
-          {personal ? `Highly rated and right for your ${DIET_LABEL[profile.diet]?.toLowerCase() ?? profile.diet} table` : `Best-loved dishes in ${city}`}
+          {personal
+            ? `Highly rated and right for your ${DIET_LABEL[profile.diet]?.toLowerCase() ?? profile.diet} table`
+            : `Best-loved dishes in ${city}`}
         </h2>
         {personal ? (
           <p className="mt-2 text-sm text-muted-foreground">
             Filtered by the server for your profile
-            {profile.allergens.length ? `: no ${profile.allergens.map((a) => allergenLabel(a).toLowerCase()).join(", ")}` : ""}
-            {profile.budget != null ? `, within your ₹${profile.budget} budget where possible` : ""}.
+            {profile.allergens.length
+              ? `: no ${profile.allergens.map((a) => allergenLabel(a).toLowerCase()).join(", ")}`
+              : ""}
+            {profile.budget != null ? `, within your ₹${profile.budget} budget where possible` : ""}
+            .
           </p>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">
@@ -260,11 +298,17 @@ function Home() {
           </p>
         )}
         {dishes.isError ? (
-          <ErrorState error={dishes.error} onRetry={() => void dishes.refetch()} className="py-10" />
+          <ErrorState
+            error={dishes.error}
+            onRetry={() => void dishes.refetch()}
+            className="py-10"
+          />
         ) : (
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {dishes.isPending
-              ? Array.from({ length: 4 }, (_, i) => <div key={i} className="h-80 animate-pulse rounded-lg bg-muted" />)
+              ? Array.from({ length: 4 }, (_, i) => (
+                  <div key={i} className="h-80 animate-pulse rounded-lg bg-muted" />
+                ))
               : dishes.data.map((dish) => <DishCard key={dish.id} dish={dish} />)}
           </div>
         )}
@@ -279,18 +323,32 @@ function Home() {
           </h2>
           <ol className="mt-9 grid gap-8 md:grid-cols-3">
             {[
-              ["Ask in your own words", "“Something spicy under ₹300 that arrives in 30 minutes, no peanuts.” Genie works out the rest and asks when it isn’t sure."],
-              ["See real options", "Every dish, price and delivery time comes from the live menu. You can watch each step Genie takes."],
-              ["Confirm, then relax", "Nothing is ordered until you say yes. Larger orders are checked twice. Then track it to your door."],
+              [
+                "Ask in your own words",
+                "“Something spicy under ₹300 that arrives in 30 minutes, no peanuts.” Genie works out the rest and asks when it isn’t sure.",
+              ],
+              [
+                "See real options",
+                "Every dish, price and delivery time comes from the live menu. You can watch each step Genie takes.",
+              ],
+              [
+                "Confirm, then relax",
+                "Nothing is ordered until you say yes. Larger orders are checked twice. Then track it to your door.",
+              ],
             ].map(([title, body], index) => (
               <li key={title}>
                 <span className="font-display text-4xl italic text-terracotta">{index + 1}</span>
                 <h3 className="mt-2 text-xl text-forest-deep-foreground">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-forest-deep-foreground/70">{body}</p>
+                <p className="mt-2 text-sm leading-relaxed text-forest-deep-foreground/70">
+                  {body}
+                </p>
               </li>
             ))}
           </ol>
-          <Button asChild className="mt-10 bg-terracotta text-terracotta-foreground hover:bg-terracotta/90">
+          <Button
+            asChild
+            className="mt-10 bg-terracotta text-terracotta-foreground hover:bg-terracotta/90"
+          >
             <Link to="/genie">
               Start a conversation <ArrowRight className="size-4" />
             </Link>

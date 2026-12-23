@@ -40,6 +40,7 @@ async def main():
 
             # 2 signup validation + success
             await page.goto(APP + "/signup", wait_until="domcontentloaded")
+            await page.wait_for_load_state("networkidle")
             await expect(page.get_by_role("button", name="Create account")).to_be_enabled()
             await page.get_by_role("button", name="Create account").click()
             await expect(page.get_by_text("Enter your name")).to_be_visible()
@@ -50,7 +51,7 @@ async def main():
             await page.get_by_label("Password", exact=True).fill("short")
             await page.get_by_role("button", name="Create account").click()
             await expect(page.get_by_text("Enter a valid email address")).to_be_visible()
-            await shot(page, "02-signup-invalid"); print("2a ok: signup shows validation errors")
+            await shot(page, "02-signup-invalid")
             await page.get_by_label("Email").fill(EMAIL)
             await page.get_by_label("Password", exact=True).fill(PASSWORD)
             await page.get_by_role("button", name="Show password").click()
@@ -61,7 +62,7 @@ async def main():
             await page.get_by_role("button", name="Create account").click()
             await expect(page.get_by_role("button", name="Account menu")).to_be_visible()
             await expect(page).to_have_url(APP + "/")
-            print("2b ok: signed up and signed in")
+            print("2 ok: signup validation and account creation passed")
 
             # 3 profile update
             await page.goto(APP + "/account", wait_until="domcontentloaded")
@@ -153,7 +154,7 @@ async def main():
             await page.get_by_test_id("tool-trace").last.get_by_role("button").click()
             await expect(page.get_by_test_id("tool-trace").last).to_contain_text("add_to_cart")
             await expect(page.get_by_test_id("tool-trace").last).to_contain_text("preview_order")
-            await shot(page, "10-genie-preview"); print("9a ok: Genie searched, added 2, previewed, live cart updated, asks to confirm")
+            await shot(page, "10-genie-preview"); print("9 ok: Genie searched, added 2, previewed, live cart updated, asks to confirm")
             await page.get_by_role("button", name="Yes, place the order").click()
             await expect(page.get_by_role("link", name="Open order tracking")).to_be_visible()
             await expect(page.get_by_test_id("genie-reply").last).to_contain_text("Your order is placed")
@@ -161,15 +162,41 @@ async def main():
             await page.get_by_role("link", name="Open order tracking").click()
             await expect(page.get_by_test_id("order-status")).to_have_text("Delivered", timeout=60_000)
             await expect(page.get_by_role("button", name="Cancel order")).to_have_count(0)
-            await shot(page, "12-order-delivered"); print("9b ok: order placed by Genie after confirmation and tracked to Delivered")
+            await shot(page, "12-order-delivered"); print("10 ok: Genie order placed after confirmation and tracked to Delivered")
 
             # 10 order history
             await page.goto(APP + "/orders", wait_until="domcontentloaded")
             await expect(page.get_by_test_id("order-card")).to_have_count(2)
             await expect(page.get_by_role("heading", name=re.compile(r"Previous orders \(2\)"))).to_be_visible()
-            await shot(page, "13-orders"); print("10 ok: order history lists both orders")
+            await shot(page, "13-orders"); print("11 ok: order history lists both orders")
 
-            # 11 logout, protected pages, wrong password, login
+            # 11 high-value confirmation
+            await page.goto(APP + "/account", wait_until="domcontentloaded")
+            await page.get_by_label("Budget per order (₹)").fill("5000")
+            await page.get_by_role("button", name="Save changes").click()
+            await expect(page.get_by_text("Profile saved")).to_be_visible()
+            await page.goto(APP + "/restaurants/R001", wait_until="domcontentloaded")
+            high_value_row = page.locator('[data-dish-id="D0001"]')
+            await high_value_row.get_by_role("button", name="Add Mysore Masala Dosa to cart").click()
+            for _ in range(5):
+                await high_value_row.get_by_role(
+                    "button", name="Increase quantity of Mysore Masala Dosa"
+                ).click()
+            await page.goto(APP + "/cart", wait_until="domcontentloaded")
+            await expect(page.get_by_test_id("cart-total")).to_have_text("₹2058")
+            await expect(
+                page.get_by_text("Orders above ₹2000 need one extra confirmation before review.")
+            ).to_be_visible()
+            await page.get_by_role("button", name="Preview order").click()
+            await expect(page.get_by_role("heading", name="This is a large order")).to_be_visible()
+            await page.get_by_role("button", name=re.compile("Yes, continue with ₹2058")).click()
+            await expect(page).to_have_url(re.compile(r"/checkout$"))
+            await expect(
+                page.get_by_text("You confirmed this large order once already. This is the final confirmation.")
+            ).to_be_visible()
+            print("12 ok: order above ₹2,000 required an extra confirmation before final checkout")
+
+            # 12 logout, protected pages, wrong password, login
             await page.get_by_role("button", name="Account menu").click()
             await page.get_by_role("menuitem", name="Sign out").click()
             await expect(page.get_by_role("link", name="Sign in", exact=True).first).to_be_visible()
@@ -178,6 +205,7 @@ async def main():
             await page.goto(APP + "/cart", wait_until="domcontentloaded")
             await expect(page.get_by_role("heading", name="Sign in to see your cart")).to_be_visible()
             await page.goto(APP + "/login", wait_until="domcontentloaded")
+            await page.wait_for_load_state("networkidle")
             await expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_enabled()
             await page.get_by_label("Email").fill(EMAIL)
             await page.get_by_label("Password", exact=True).fill("Wrong12345")
@@ -187,22 +215,22 @@ async def main():
             await page.get_by_label("Password", exact=True).fill(PASSWORD)
             await page.get_by_role("button", name="Sign in", exact=True).click()
             await expect(page.get_by_role("button", name="Account menu")).to_be_visible()
-            print("11 ok: logout, protected pages gated, wrong password rejected, login works")
+            print("13 ok: logout, protected pages gated, wrong password rejected, login works")
 
-            # 12 authentication expiry / invalid token
+            # 13 authentication expiry / invalid token
             await page.evaluate("localStorage.setItem('twiggy.token', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4IiwiZXhwIjo5OTk5OTk5OTk5fQ.invalid')")
             await page.goto(APP + "/orders", wait_until="domcontentloaded")
             await expect(page.get_by_text("Your session has expired")).to_be_visible()
             await expect(page.get_by_role("heading", name="Sign in to see your orders")).to_be_visible()
-            await shot(page, "15-session-expired"); print("12 ok: a rejected token signs the user out with a notice")
+            await shot(page, "15-session-expired"); print("14 ok: a rejected token signs the user out with a notice")
 
-            # 13 network failure
+            # 14 network failure
             await page.route(API + "/**", lambda route: route.abort())
             await page.goto(APP + "/restaurants", wait_until="domcontentloaded")
             await expect(page.get_by_role("heading", name="We can't reach the kitchen")).to_be_visible()
             await expect(page.get_by_text("The Twiggy server is not reachable.")).to_be_visible()
             await expect(page.get_by_test_id("restaurant-card")).to_have_count(0)
-            await shot(page, "16-server-down"); print("13 ok: server down shows an honest error, no fake data")
+            await shot(page, "16-server-down"); print("15 ok: server down shows an honest error, no fake data")
             await page.unroute(API + "/**")
 
             # 14 responsive
@@ -218,11 +246,12 @@ async def main():
                 overflow = await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                 assert overflow <= 1, f"{label} menu overflows horizontally by {overflow}px"
                 await shot(page, f"18-{label}-menu")
+                print(f"{16 if label == 'mobile' else 18} ok: {label} layout renders without horizontal overflow")
                 if label == "mobile":
                     await page.get_by_role("button", name="Open menu").click()
                     await expect(page.get_by_role("link", name="Ask Genie")).to_be_visible()
                     await shot(page, "19-mobile-nav")
-                print(f"14 ok: {label} layout renders without horizontal overflow")
+                    print("17 ok: mobile navigation opens")
         except Exception:
             print("FAILED at", page.url)
             print((await page.locator("body").aria_snapshot())[:6000])

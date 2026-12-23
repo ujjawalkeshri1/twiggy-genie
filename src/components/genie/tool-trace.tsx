@@ -1,4 +1,18 @@
-import { Ban, ChevronDown, ClipboardCheck, ListChecks, Loader2, MapPin, PackageCheck, Search, ShieldAlert, ShoppingBag, Truck, XCircle, type LucideIcon } from "lucide-react";
+import {
+  Ban,
+  ChevronDown,
+  ClipboardCheck,
+  ListChecks,
+  Loader2,
+  MapPin,
+  PackageCheck,
+  Search,
+  ShieldAlert,
+  ShoppingBag,
+  Truck,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
 import { useState } from "react";
 import type { ToolCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -42,7 +56,9 @@ function describe(name: string, args: Record<string, unknown>): string {
     case "view_cart":
       return "Checking your cart";
     case "preview_order":
-      return args["extra_confirmed"] ? "Preparing the order review (large order confirmed)" : "Preparing the order review";
+      return args["extra_confirmed"]
+        ? "Preparing the order review (large order confirmed)"
+        : "Preparing the order review";
     case "place_order":
       return "Placing your order";
     case "track_order":
@@ -60,19 +76,30 @@ export function ToolTrace({ tools, running }: { tools: LiveTool[]; running: bool
   const expanded = open || running;
   const blocked = tools.filter((t) => t.result?.blocked_by_guardrail).length;
   return (
-    <div className="mb-2.5 rounded-md border border-border bg-background/70 text-xs" data-testid="tool-trace">
+    <div
+      className="mb-2.5 rounded-md border border-border bg-background/70 text-xs"
+      data-testid="tool-trace"
+    >
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={expanded}
         className="flex w-full items-center gap-2 px-3 py-2 text-left font-medium text-muted-foreground hover:text-foreground"
       >
-        {running ? <Loader2 className="size-3.5 animate-spin text-terracotta" /> : <MapPin className="size-3.5 text-terracotta" />}
+        {running ? (
+          <Loader2 className="size-3.5 animate-spin text-terracotta" />
+        ) : (
+          <MapPin className="size-3.5 text-terracotta" />
+        )}
         <span>
-          {running ? "Genie is working" : `Genie took ${tools.length} ${tools.length === 1 ? "step" : "steps"}`}
+          {running
+            ? "Genie is working"
+            : `Genie took ${tools.length} ${tools.length === 1 ? "step" : "steps"}`}
           {blocked ? ` · ${blocked} stopped by a safety rule` : ""}
         </span>
-        <ChevronDown className={cn("ml-auto size-3.5 transition-transform", expanded && "rotate-180")} />
+        <ChevronDown
+          className={cn("ml-auto size-3.5 transition-transform", expanded && "rotate-180")}
+        />
       </button>
       {expanded ? (
         <ol className="space-y-2 border-t border-border px-3 py-2.5">
@@ -84,12 +111,30 @@ export function ToolTrace({ tools, running }: { tools: LiveTool[]; running: bool
                 <Icon className="mt-0.5 size-3.5 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
                   <p className="text-foreground">
-                    {describe(tool.name, tool.arguments)} <code className="ml-1 rounded bg-muted px-1 font-mono text-[0.68rem] text-muted-foreground">{tool.name}</code>
+                    {describe(tool.name, tool.arguments)}{" "}
+                    <code className="ml-1 rounded bg-muted px-1 font-mono text-[0.68rem] text-muted-foreground">
+                      {tool.name}
+                    </code>
                   </p>
                   {result ? (
-                    <p className={cn("mt-0.5 flex items-start gap-1", result.ok ? "text-muted-foreground" : "text-destructive")}>
-                      {result.blocked_by_guardrail ? <ShieldAlert className="mt-px size-3 shrink-0" /> : !result.ok ? <Ban className="mt-px size-3 shrink-0" /> : null}
-                      <span>{result.summary.replace(/^Refused: Guardrail: /, "Stopped by a safety rule: ")} <span className="tabular-nums opacity-60">· {result.ms} ms</span></span>
+                    <p
+                      className={cn(
+                        "mt-0.5 flex items-start gap-1",
+                        result.ok ? "text-muted-foreground" : "text-destructive",
+                      )}
+                    >
+                      {result.blocked_by_guardrail ? (
+                        <ShieldAlert className="mt-px size-3 shrink-0" />
+                      ) : !result.ok ? (
+                        <Ban className="mt-px size-3 shrink-0" />
+                      ) : null}
+                      <span>
+                        {result.summary.replace(
+                          /^Refused: Guardrail: /,
+                          "Stopped by a safety rule: ",
+                        )}{" "}
+                        <span className="tabular-nums opacity-60">· {result.ms} ms</span>
+                      </span>
                     </p>
                   ) : (
                     <p className="mt-0.5 text-muted-foreground">Running</p>

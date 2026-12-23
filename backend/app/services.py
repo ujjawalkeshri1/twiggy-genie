@@ -12,7 +12,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from fastapi import Depends, HTTPException, Header
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -719,22 +719,33 @@ def advance_order(db: Session, order: Order) -> bool:
     changed = False
     step = timedelta(seconds=max(1, settings.simulator_step_seconds))
     while order.status in LIFECYCLE[:-1]:
+        current_status = order.status
         last = db.scalar(
             select(OrderTransition)
             .where(OrderTransition.order_id == order.id)
             .order_by(OrderTransition.created_at.desc(), OrderTransition.id.desc())
         )
         last_at = last.created_at if last else order.created_at
-        if utcnow() - last_at < step:
+        now = utcnow()
+        if now - last_at < step:
             break
-        nxt = LIFECYCLE[LIFECYCLE.index(order.status) + 1]
-        order.status = nxt
-        db.add(OrderTransition(order_id=order.id, status=nxt, created_at=last_at + step))
-        db.flush()
-        changed = True
-    if changed:
+        nxt = LIFECYCLE[LIFECYCLE.index(current_status) + 1]
+        order_id = order.id
+        db.rollback()
+        result = db.execute(
+            update(Order)
+            .where(Order.id == order_id, Order.status == current_status)
+            .values(status=nxt, updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount != 1:
+            db.rollback()
+            db.refresh(order)
+            return changed
+        db.add(OrderTransition(order_id=order_id, status=nxt, created_at=last_at + step))
         db.commit()
         db.refresh(order)
+        changed = True
     return changed
 
 

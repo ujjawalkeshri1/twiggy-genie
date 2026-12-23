@@ -28,7 +28,9 @@ export function CartPanel() {
         ) : items.length === 0 ? (
           <div className="py-8 text-center">
             <ShoppingBag className="mx-auto size-7 text-muted-foreground/60" strokeWidth={1.5} />
-            <p className="mt-3 text-sm text-muted-foreground">Dishes Genie adds for you appear here straight away.</p>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Dishes Genie adds for you appear here straight away.
+            </p>
           </div>
         ) : (
           <ul className="space-y-3.5" data-testid="genie-cart-items">
@@ -37,7 +39,9 @@ export function CartPanel() {
                 <DietMark type={item.veg_type} className="mt-0.5" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium leading-snug">{item.dish_name}</span>
-                  <span className="text-xs text-muted-foreground">{item.quantity} × {rupees(item.unit_price)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {item.quantity} × {rupees(item.unit_price)}
+                  </span>
                 </span>
                 <span className="tabular-nums">{rupees(item.line_total)}</span>
               </li>
@@ -48,11 +52,23 @@ export function CartPanel() {
       {cart.data && items.length > 0 ? (
         <div className="border-t border-border px-5 py-4">
           <dl className="space-y-1.5 text-sm">
-            <div className="flex justify-between text-muted-foreground"><dt>Delivery</dt><dd>{cart.data.delivery_fee > 0 ? rupees(cart.data.delivery_fee) : "Free"}</dd></div>
-            <div className="flex items-baseline justify-between"><dt className="font-semibold">Total</dt><dd className="font-display text-xl tabular-nums" data-testid="genie-cart-total">{rupees(cart.data.total)}</dd></div>
+            <div className="flex justify-between text-muted-foreground">
+              <dt>Delivery</dt>
+              <dd>{cart.data.delivery_fee > 0 ? rupees(cart.data.delivery_fee) : "Free"}</dd>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <dt className="font-semibold">Total</dt>
+              <dd className="font-display text-xl tabular-nums" data-testid="genie-cart-total">
+                {rupees(cart.data.total)}
+              </dd>
+            </div>
           </dl>
-          {cart.data.budget != null ? <p className="mt-1 text-xs text-muted-foreground">Budget {rupees(cart.data.budget)}</p> : null}
-          <Button asChild variant="outline" className="mt-3 w-full"><Link to="/cart">Open cart</Link></Button>
+          {cart.data.budget != null ? (
+            <p className="mt-1 text-xs text-muted-foreground">Budget {rupees(cart.data.budget)}</p>
+          ) : null}
+          <Button asChild variant="outline" className="mt-3 w-full">
+            <Link to="/cart">Open cart</Link>
+          </Button>
         </div>
       ) : null}
       {profile ? (
@@ -60,10 +76,17 @@ export function CartPanel() {
           <p className="font-semibold text-foreground">Genie always respects</p>
           <p className="mt-1">
             {DIET_LABEL[profile.diet] ?? profile.diet} · {profile.city ?? "no city"}
-            {profile.allergens.length ? ` · no ${profile.allergens.map((a) => allergenLabel(a).toLowerCase()).join(", ")}` : ""}
+            {profile.allergens.length
+              ? ` · no ${profile.allergens.map((a) => allergenLabel(a).toLowerCase()).join(", ")}`
+              : ""}
             {profile.budget != null ? ` · up to ${rupees(profile.budget)}` : ""}
           </p>
-          <Link to="/account" className="mt-1 inline-block font-medium text-primary underline underline-offset-4">Edit preferences</Link>
+          <Link
+            to="/account"
+            className="mt-1 inline-block font-medium text-primary underline underline-offset-4"
+          >
+            Edit preferences
+          </Link>
         </div>
       ) : null}
     </aside>

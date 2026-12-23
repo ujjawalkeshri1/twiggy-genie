@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { ApiError, UNAUTHORIZED_EVENT, buildUrl, chatMetaSchema, getToken, toolCallSchema } from "./api";
+import {
+  ApiError,
+  UNAUTHORIZED_EVENT,
+  buildUrl,
+  chatMetaSchema,
+  getToken,
+  toolCallSchema,
+} from "./api";
 
 const doneSchema = chatMetaSchema.extend({ message: z.string() });
 export type ChatDone = z.infer<typeof doneSchema>;
@@ -16,27 +23,42 @@ export interface ChatHandlers {
 }
 
 /** One Genie turn over Server-Sent Events (POST, so the bearer token stays in a header). */
-export async function streamChat(message: string, handlers: ChatHandlers, signal: AbortSignal): Promise<void> {
+export async function streamChat(
+  message: string,
+  handlers: ChatHandlers,
+  signal: AbortSignal,
+): Promise<void> {
   const token = getToken();
   if (!token) throw new ApiError("Please sign in to talk to Genie.", "http", 401);
   let response: Response;
   try {
     response = await fetch(buildUrl("/api/chat/stream"), {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream", Authorization: `Bearer ${token}` },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+        Authorization: `Bearer ${token}`,
+      },
       body: JSON.stringify({ message }),
       signal,
     });
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
-    throw new ApiError("Can't reach Genie right now. Check your connection and try again.", "network");
+    throw new ApiError(
+      "Can't reach Genie right now. Check your connection and try again.",
+      "network",
+    );
   }
   if (response.status === 401) {
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     throw new ApiError("Please sign in again.", "http", 401);
   }
   if (!response.ok || !response.body) {
-    throw new ApiError("Genie couldn't take that message. Please try again.", "http", response.status);
+    throw new ApiError(
+      "Genie couldn't take that message. Please try again.",
+      "http",
+      response.status,
+    );
   }
 
   const reader = response.body.getReader();
@@ -85,13 +107,18 @@ export async function streamChat(message: string, handlers: ChatHandlers, signal
         break;
       case "done": {
         const parsed = doneSchema.safeParse(record);
-        if (!parsed.success) throw new ApiError("Genie sent a reply this app doesn't understand.", "invalid");
+        if (!parsed.success)
+          throw new ApiError("Genie sent a reply this app doesn't understand.", "invalid");
         finished = true;
         handlers.onDone?.(parsed.data);
         break;
       }
       case "error":
-        throw new ApiError(String(record["message"] ?? "Genie hit a problem. Nothing was ordered."), "http", 500);
+        throw new ApiError(
+          String(record["message"] ?? "Genie hit a problem. Nothing was ordered."),
+          "http",
+          500,
+        );
       default:
         break;
     }
@@ -108,5 +135,9 @@ export async function streamChat(message: string, handlers: ChatHandlers, signal
       index = buffer.indexOf("\n\n");
     }
   }
-  if (!finished) throw new ApiError("The connection to Genie dropped before it finished. Nothing was ordered.", "network");
+  if (!finished)
+    throw new ApiError(
+      "The connection to Genie dropped before it finished. Nothing was ordered.",
+      "network",
+    );
 }

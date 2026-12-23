@@ -53,7 +53,8 @@ export function useRestaurants(filters: RestaurantFilters, enabled = true) {
   const { token, ready } = useSession();
   return useQuery({
     queryKey: ["restaurants", token, filters],
-    queryFn: () => request("/api/restaurants", { query: { ...filters }, schema: z.array(restaurantSchema) }),
+    queryFn: () =>
+      request("/api/restaurants", { query: { ...filters }, schema: z.array(restaurantSchema) }),
     enabled: ready && enabled,
     placeholderData: keepPreviousData,
     retry: shouldRetry,
@@ -64,7 +65,8 @@ export function useRestaurant(id: string) {
   const { token, ready } = useSession();
   return useQuery({
     queryKey: ["restaurant", token, id],
-    queryFn: () => request(`/api/restaurants/${encodeURIComponent(id)}`, { schema: restaurantSchema }),
+    queryFn: () =>
+      request(`/api/restaurants/${encodeURIComponent(id)}`, { schema: restaurantSchema }),
     enabled: ready,
     retry: shouldRetry,
   });
@@ -227,7 +229,8 @@ export function useOrders() {
     queryFn: () => request("/api/orders", { schema: z.array(orderSchema), auth: "required" }),
     enabled: ready && Boolean(token),
     retry: shouldRetry,
-    refetchInterval: (query) => (query.state.data?.some((o) => isActiveStatus(o.status)) ? 5_000 : false),
+    refetchInterval: (query) =>
+      query.state.data?.some((o) => isActiveStatus(o.status)) ? 5_000 : false,
   });
 }
 
@@ -235,10 +238,15 @@ export function useOrder(orderId: string) {
   const { token, ready } = useSession();
   return useQuery({
     queryKey: ["order", token, orderId],
-    queryFn: () => request(`/api/orders/${encodeURIComponent(orderId)}`, { schema: orderSchema, auth: "required" }),
+    queryFn: () =>
+      request(`/api/orders/${encodeURIComponent(orderId)}`, {
+        schema: orderSchema,
+        auth: "required",
+      }),
     enabled: ready && Boolean(token),
     retry: shouldRetry,
-    refetchInterval: (query) => (query.state.data && isActiveStatus(query.state.data.status) ? 3_000 : false),
+    refetchInterval: (query) =>
+      query.state.data && isActiveStatus(query.state.data.status) ? 3_000 : false,
   });
 }
 
@@ -275,11 +283,18 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: ProfileInput) =>
-      request("/api/profile", { method: "PUT", body: input, schema: profileSchema, auth: "required" }),
+      request("/api/profile", {
+        method: "PUT",
+        body: input,
+        schema: profileSchema,
+        auth: "required",
+      }),
     onSuccess: async (profile) => {
       queryClient.setQueryData(["profile", token], profile);
       // Menus, recommendations and the cart all depend on diet, allergens, city and budget.
-      await queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "profile" && q.queryKey[0] !== "meta" });
+      await queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey[0] !== "profile" && q.queryKey[0] !== "meta",
+      });
     },
   });
 }
@@ -300,7 +315,11 @@ export function useClearChat() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      request("/api/chat/history", { method: "DELETE", schema: z.object({ cleared: z.boolean() }), auth: "required" }),
+      request("/api/chat/history", {
+        method: "DELETE",
+        schema: z.object({ cleared: z.boolean() }),
+        auth: "required",
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chat-history", token] }),
   });
 }

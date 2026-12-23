@@ -52,7 +52,10 @@ export class ApiError extends Error {
   }
 }
 
-export function errorMessage(error: unknown, fallback = "Something went wrong. Please try again."): string {
+export function errorMessage(
+  error: unknown,
+  fallback = "Something went wrong. Please try again.",
+): string {
   if (error instanceof ApiError) return error.message;
   return fallback;
 }
@@ -91,7 +94,8 @@ interface RequestOptions<T> {
 export function buildUrl(path: string, query?: Query): string {
   const url = new URL(getApiBase() + path);
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, String(value));
+    if (value !== undefined && value !== null && value !== "")
+      url.searchParams.set(key, String(value));
   }
   return url.toString();
 }
@@ -120,7 +124,10 @@ export async function request<T>(path: string, options: RequestOptions<T>): Prom
     if (cause instanceof DOMException && cause.name === "AbortError") {
       throw new ApiError("The Twiggy server took too long to respond.", "timeout");
     }
-    throw new ApiError("Can't reach the Twiggy server. Check your connection and try again.", "network");
+    throw new ApiError(
+      "Can't reach the Twiggy server. Check your connection and try again.",
+      "network",
+    );
   } finally {
     clearTimeout(timer);
   }
@@ -140,7 +147,11 @@ export async function request<T>(path: string, options: RequestOptions<T>): Prom
   const parsed = schema.safeParse(payload);
   if (!parsed.success) {
     console.error("Unexpected API response for", path, parsed.error.issues.slice(0, 3));
-    throw new ApiError("The server sent a response this app doesn't understand.", "invalid", response.status);
+    throw new ApiError(
+      "The server sent a response this app doesn't understand.",
+      "invalid",
+      response.status,
+    );
   }
   return parsed.data;
 }
@@ -279,7 +290,12 @@ export const orderSchema = z.object({
   cancellable: z.boolean(),
   tracking_mode: z.string(),
   items: z.array(
-    z.object({ dish_id: z.string(), dish_name: z.string(), quantity: z.number(), unit_price: z.number() }),
+    z.object({
+      dish_id: z.string(),
+      dish_name: z.string(),
+      quantity: z.number(),
+      unit_price: z.number(),
+    }),
   ),
   transitions: z.array(z.object({ status: z.string(), created_at: z.string() })),
 });
@@ -340,7 +356,13 @@ export const chatHistorySchema = z.object({
   mode: z.string(),
   model: z.string().nullable(),
   messages: z.array(
-    z.object({ id: z.number(), role: z.string(), content: z.string(), meta: chatMetaSchema, created_at: z.string() }),
+    z.object({
+      id: z.number(),
+      role: z.string(),
+      content: z.string(),
+      meta: chatMetaSchema,
+      created_at: z.string(),
+    }),
   ),
 });
 export type ChatHistory = z.infer<typeof chatHistorySchema>;

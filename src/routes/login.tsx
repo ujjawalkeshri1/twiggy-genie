@@ -18,7 +18,10 @@ export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       { title: "Sign in — Twiggy Genie" },
-      { name: "description", content: "Sign in to your Twiggy Genie account to order food and track deliveries." },
+      {
+        name: "description",
+        content: "Sign in to your Twiggy Genie account to order food and track deliveries.",
+      },
       { property: "og:title", content: "Sign in — Twiggy Genie" },
       { property: "og:description", content: "Sign in to order food and track deliveries." },
       { property: "og:type", content: "website" },
@@ -39,7 +42,10 @@ function LoginPage() {
   const { login, isAuthenticated, ready } = useSession();
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: "", password: "" },
+  });
   const { errors, isSubmitting } = form.formState;
 
   useEffect(() => {
@@ -67,7 +73,11 @@ function LoginPage() {
       subtitle={
         <>
           New here?{" "}
-          <Link to="/signup" search={redirect ? { redirect } : {}} className="font-medium text-primary underline underline-offset-4">
+          <Link
+            to="/signup"
+            search={redirect ? { redirect } : {}}
+            className="font-medium text-primary underline underline-offset-4"
+          >
             Create an account
           </Link>
         </>
@@ -75,15 +85,30 @@ function LoginPage() {
     >
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {formError ? (
-          <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
+          >
             {formError}
           </p>
         ) : null}
         <Field id="email" label="Email" error={errors.email?.message}>
-          <Input id="email" type="email" autoComplete="email" className="h-10" aria-invalid={Boolean(errors.email)} {...form.register("email")} />
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            className="h-10"
+            aria-invalid={Boolean(errors.email)}
+            {...form.register("email")}
+          />
         </Field>
         <Field id="password" label="Password" error={errors.password?.message}>
-          <PasswordInput id="password" autoComplete="current-password" aria-invalid={Boolean(errors.password)} {...form.register("password")} />
+          <PasswordInput
+            id="password"
+            autoComplete="current-password"
+            aria-invalid={Boolean(errors.password)}
+            {...form.register("password")}
+          />
         </Field>
         <Button type="submit" className="h-11 w-full" disabled={isSubmitting}>
           {isSubmitting ? (
