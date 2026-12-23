@@ -60,7 +60,10 @@ bun run dev        # or: npm run dev
 ```
 
 Open the address the terminal prints (normally <http://localhost:8080>). The frontend reads
-`VITE_API_BASE_URL` (default `http://localhost:8000`). You can also point a browser at another
+`VITE_API_BASE_URL`. When it is not set, the app uses `http://localhost:8000` when opened on
+localhost and the hosted backend (`PRODUCTION_API_BASE` in `src/lib/config.ts`,
+<https://twiggy-genie-backend-bdm4.onrender.com>) on any other address, so the published site
+never depends on localhost. You can also point a browser at another
 backend from the app's **Connection settings** page (footer link).
 
 ### 3. Docker (optional)

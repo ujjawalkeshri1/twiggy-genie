@@ -111,7 +111,12 @@ function ConnectionPage() {
             ) : null}
             <div className="flex flex-wrap gap-2">
               <Button type="submit">Save and test</Button>
-              <Button type="button" variant="outline" onClick={() => apply(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => apply(null)}
+                suppressHydrationWarning
+              >
                 Use the default ({envApiBase()})
               </Button>
             </div>

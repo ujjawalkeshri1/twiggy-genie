@@ -204,9 +204,12 @@ export function useSession(): SessionValue {
   return value;
 }
 
-/** Retry only when the server could not be reached; never retry a 4xx. */
+/**
+ * Retry reads only when the server could not be reached (it may be waking from sleep);
+ * never retry a 4xx. Used for queries only, never for actions that change data.
+ */
 export function shouldRetry(failureCount: number, error: unknown): boolean {
-  return error instanceof ApiError && error.unreachable && failureCount < 2;
+  return error instanceof ApiError && error.unreachable && failureCount < 3;
 }
 
 export const okSchema = z.unknown();

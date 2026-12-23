@@ -22,8 +22,10 @@ import { shouldRetry, useSession } from "./session";
 export function useHealth() {
   return useQuery({
     queryKey: ["health"],
-    queryFn: () => request("/health", { schema: healthSchema, auth: "none", timeoutMs: 8_000 }),
-    retry: 1,
+    // A free hosted backend sleeps when idle and can take about a minute to wake up.
+    queryFn: () => request("/health", { schema: healthSchema, auth: "none", timeoutMs: 20_000 }),
+    retry: 4,
+    retryDelay: 3_000,
     staleTime: 60_000,
     refetchOnWindowFocus: true,
   });

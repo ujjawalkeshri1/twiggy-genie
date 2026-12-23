@@ -104,9 +104,14 @@ The UI is TanStack Start SSR, not static-only Vite. The production build emits
 Wrangler `dev` and `deploy` commands. It is not a Node.js `server.js` deployment for Render/Railway
 and must not be published as only the `public/` folder.
 
-Keep the existing Lovable-hosted frontend and set `VITE_API_BASE_URL` to the backend's HTTPS URL in
-Lovable's frontend environment, then republish after approval. `VITE_API_BASE_URL` is public
-build-time configuration, not a secret. Alternatively, the build output must be deployed to a
+The Lovable-hosted frontend needs no environment variable: on any address other than localhost it
+calls the hosted backend named by `PRODUCTION_API_BASE` in `src/lib/config.ts`
+(`https://twiggy-genie-backend-bdm4.onrender.com`). If the backend moves, change that constant (or
+set `VITE_API_BASE_URL` at build time, which overrides it) and republish. The address is public
+configuration, not a secret. The backend's default `CORS_ORIGIN_REGEX` already allows
+`*.lovable.app`; a custom domain must be added to `CORS_ORIGINS` on Render. The free Render
+instance sleeps when idle, so the first request can take about a minute; the app shows a
+"Waking up the Twiggy server" notice and retries reads meanwhile. Alternatively, the build output must be deployed to a
 compatible Cloudflare Workers runtime; that target has not been deployed or externally tested.
 
 For local development, `VITE_API_BASE_URL=http://localhost:8000`. The browser calls FastAPI

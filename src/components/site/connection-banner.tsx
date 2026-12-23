@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { CloudOff } from "lucide-react";
+import { CloudOff, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useHealth } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 
@@ -7,6 +8,30 @@ import { useSession } from "@/lib/session";
 export function ConnectionBanner() {
   const health = useHealth();
   const { expired } = useSession();
+  // The hosted server sleeps when idle. Say so once the first check is clearly slow.
+  const [slow, setSlow] = useState(false);
+  const waiting = health.isPending;
+  useEffect(() => {
+    if (!waiting) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), 4_000);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  if (waiting && (slow || health.failureCount > 0)) {
+    return (
+      <div role="status" className="border-b border-border bg-secondary text-secondary-foreground">
+        <div className="container-page flex items-center gap-3 py-2.5 text-sm">
+          <Loader2 className="size-4 shrink-0 animate-spin" />
+          <span>
+            <span className="font-medium">Waking up the Twiggy server.</span> It rests when idle,
+            so the first visit can take up to a minute.
+          </span>
+        </div>
+      </div>
+    );
+  }
   if (health.isError) {
     return (
       <div role="alert" className="border-b border-warning/30 bg-accent text-accent-foreground">

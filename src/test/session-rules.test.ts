@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { tokenExpiry } from "@/lib/api";
-import { isValidApiBase } from "@/lib/config";
+import {
+  isValidApiBase,
+  LOCAL_API_BASE,
+  PRODUCTION_API_BASE,
+  resolveDefaultApiBase,
+} from "@/lib/config";
 import { safeRedirect } from "@/lib/redirect";
 
 describe("post sign-in redirect", () => {
@@ -28,5 +33,22 @@ describe("backend address", () => {
     expect(isValidApiBase("http://localhost:8000")).toBe(true);
     expect(isValidApiBase("javascript:alert(1)")).toBe(false);
     expect(isValidApiBase("api.example.com")).toBe(false);
+  });
+
+  it("uses the hosted backend everywhere except on the developer's own machine", () => {
+    expect(resolveDefaultApiBase(undefined, "twiggy-genie.lovable.app")).toBe(PRODUCTION_API_BASE);
+    expect(resolveDefaultApiBase(undefined, undefined)).toBe(PRODUCTION_API_BASE);
+    expect(resolveDefaultApiBase("", "localhost")).toBe(LOCAL_API_BASE);
+    expect(resolveDefaultApiBase(undefined, "127.0.0.1")).toBe(LOCAL_API_BASE);
+    expect(PRODUCTION_API_BASE.startsWith("https://")).toBe(true);
+  });
+
+  it("lets VITE_API_BASE_URL override the default on any host", () => {
+    expect(resolveDefaultApiBase("https://api.example.com/", "localhost")).toBe(
+      "https://api.example.com",
+    );
+    expect(resolveDefaultApiBase("http://localhost:8000", "twiggy-genie.lovable.app")).toBe(
+      "http://localhost:8000",
+    );
   });
 });
